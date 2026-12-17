@@ -7,3 +7,6 @@ opt-level = 3
 debug = false
 strip = "symbols"
 
+
+[profile.dev]
+debug = true
