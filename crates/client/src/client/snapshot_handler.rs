@@ -34,18 +34,18 @@ impl Client {
             if let Some((pos, vel)) = found {
                 *pos = new_state.pos.into();
                 *vel = new_state.vel.into();
-                if id == self.player_id {
+                if Some(id) == self.local_id {
                     drop(binding);
                     self.last_maps
                         .retain(|(seq, _)| *seq > packet_snapshot.last_ack_seq);
-                    if let Some(player) = self.player {
+                    if let Some(player) = self.player() {
                         for (_, map) in self.last_maps.iter() {
                             {
                                 let mut vel =
                                     self.state.world.get::<&mut Velocity>(player).unwrap();
                                 input_system_for_player(&mut vel, map);
                             }
-                            if let Some(player) = self.player {
+                            if let Some(player) = self.player() {
                                 physics_system_for_player(&self.state.world, player, fixed_dt);
                             }
                         }
@@ -65,7 +65,7 @@ impl Client {
                 .with::<&SnapshotSync>()
                 .into_iter()
                 .find(|(net_id, _)| **net_id == id)
-                .map(|(net_id, prev_health)| (*net_id == self.player_id, prev_health))
+                .map(|(net_id, prev_health)| (Some(*net_id) == self.local_id, prev_health))
             else {
                 continue;
             };

@@ -80,7 +80,7 @@ async fn main() -> anyhow::Result<()> {
         while accumulator >= fixed_dt {
             client.set_local_prev_pos();
 
-            if let Some(player) = client.player {
+            if let Some(player) = client.player() {
                 physics_system_for_player(&client.state.world, player, fixed_dt);
             }
             accumulator -= fixed_dt;
@@ -106,11 +106,8 @@ async fn main() -> anyhow::Result<()> {
             client.rendering_state.camera.set_camera(pos);
         }
 
-        rendering_system(
-            &mut client.state,
-            client.player,
-            &mut client.rendering_state,
-        );
+        let player = client.player();
+        rendering_system(&mut client.state, player, &mut client.rendering_state);
         next_frame().await;
     }
 }

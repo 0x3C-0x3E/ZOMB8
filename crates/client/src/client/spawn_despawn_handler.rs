@@ -101,9 +101,8 @@ impl Client {
                 _ => {}
             }
 
-            if Some(e) == self.player {
-                self.player = None;
-                self.player_id = ProtocolNetworkId(0);
+            if Some(e) == self.player() {
+                self.local_id = None;
             }
 
             let _ = self.state.world.despawn(e);

@@ -1,6 +1,5 @@
 use ::glam::Vec2;
 
-use hecs::Entity;
 use macroquad::prelude::*;
 use protocol::packets::input::InputMap;
 
