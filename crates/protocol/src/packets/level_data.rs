@@ -14,7 +14,7 @@ pub struct PacketLevelChunk {
 }
 
 impl PacketPayload for PacketLevelChunk {
-    const KIND: PacketKind = PacketKind::LevelData;
+    const KIND: PacketKind = PacketKind::LevelChunk;
 }
 
 impl PacketLevelChunk {

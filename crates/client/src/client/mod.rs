@@ -47,12 +47,27 @@ use tokio::sync::{
     watch,
 };
 
+pub struct ThisPlayer {
+    e: Entity,
+    id: NetworkId,
+
+    prev_position: Position,
+}
+
+impl ThisPlayer {
+    pub fn new(e: Entity, id: NetworkId) -> Self {
+        Self {
+            e,
+            id,
+            prev_position: Position(Vec2::ZERO),
+        }
+    }
+}
+
 pub struct Client {
     pub state: State,
-    pub player_id: NetworkId,
 
-    pub player: Option<Entity>,
-    pub prev_pos: Position,
+    pub this_player: Option<ThisPlayer>,
 
     pub rendering_state: RenderingState,
     pub audio_handler: AudioHandler,
@@ -83,7 +98,7 @@ impl Client {
 
         Self {
             state,
-            player_id: ProtocolNetworkId(0),
+            this_player: None,
 
             rendering_state,
             audio_handler: audio_manager,
@@ -96,21 +111,29 @@ impl Client {
             last_maps: vec![],
             last_sent_map: None,
 
-            player: None,
-            prev_pos: Position(Vec2::ZERO),
-
             last_snapshots: VecDeque::with_capacity(5),
             interp_timer: 0.0,
             verified: false,
         }
     }
 
-    pub fn set_client_id(&mut self, id: NetworkId) {
-        self.player_id = id;
+    pub fn set_this_player_id(&mut self, id: NetworkId) {
+        let Some(e) = self
+            .state
+            .world
+            .query_mut::<(Entity, &NetworkId)>()
+            .into_iter()
+            .find(|(_, e_id)| **e_id == id)
+            .map(|(e, _)| e)
+        else {
+            return;
+        };
+
+        self.this_player = Some(ThisPlayer::new(e, id));
     }
 
     pub fn get_player_state(&mut self) -> Option<(&mut Position, &mut Velocity)> {
-        let player = self.player?;
+        let player = self.this_player?.e;
 
         self.state
             .world
@@ -123,7 +146,7 @@ impl Client {
     }
 
     fn is_allowed_to_shoot(&mut self) -> bool {
-        if let Some(player) = self.player {
+        if let Some(player) = self.this_player.e {
             let timer = self.state.world.get::<&PlayerShootTimer>(player).unwrap();
             if timer.0 == 0.0 { true } else { false }
         } else {
@@ -135,12 +158,13 @@ impl Client {
         let input_map = get_input_map();
         let _ = self.check_for_new_input(&input_map);
 
-        input_system(&mut self.state, self.player_id, &input_map);
+        input_system(&mut self.state, self.this_player.id, &input_map);
 
         let is_allowed = self.is_allowed_to_shoot();
 
         if is_mouse_button_down(MouseButton::Left)
             && let Some((pos, _)) = self.get_player_state()
+            && let Some(id) = self.this_player.id
             && is_allowed
         {
             let pos = *pos;
@@ -150,13 +174,13 @@ impl Client {
             let direction = mouse_pos - Vec2::from(render_pos);
             let angle = direction.y.atan2(direction.x).to_degrees();
 
-            let payload = PacketShoot::new(self.player_id, pos.vec2(), angle);
+            let payload = PacketShoot::new(id, pos.vec2(), angle);
             if let Ok(packet) = Packet::from_payload(payload) {
                 self.send(packet).await;
             }
 
             self.audio_handler.play_sound_once(SoundKind::Shoot);
-            if let Some(player) = self.player {
+            if let Some(player) = self.this_player.e {
                 let mut timer = self
                     .state
                     .world
@@ -316,7 +340,7 @@ impl Client {
             PacketKind::SetPlayerId => {
                 let packet_set_player_id: PacketSetPlayerId =
                     bincode::deserialize(&packet.payload)?;
-                self.set_client_id(packet_set_player_id.id);
+                self.set_this_player_id(packet_set_player_id.id);
                 let player = self
                     .state
                     .world
@@ -337,7 +361,7 @@ impl Client {
                 }
                 self.snapshot_handler(packet_snapshot);
             }
-            PacketKind::LevelData => {
+            PacketKind::LevelChunk => {
                 let packet_level_data: PacketLevelChunk = bincode::deserialize(&packet.payload)?;
                 for (id, pos) in packet_level_data.tiles {
                     self.spawn_network_entity_from_state(

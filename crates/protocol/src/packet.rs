@@ -1,4 +1,3 @@
-use anyhow::anyhow;
 use num_enum::TryFromPrimitive;
 use serde::Serialize;
 
@@ -13,7 +12,7 @@ pub enum PacketKind {
     Request,
 
     SetPlayerId,
-    LevelData,
+    LevelChunk,
     Wave,
 
     SpawnEntity,
