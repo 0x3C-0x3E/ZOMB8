@@ -114,13 +114,12 @@ impl Client {
         let found = self
             .state
             .world
-            .query_mut::<(Entity, &NetworkId)>()
+            .query_mut::<(Entity, &NetworkId, &Position)>()
             .into_iter()
-            .find_map(|(p, nid)| (*nid == id).then_some(p));
+            .find_map(|(e, nid, pos)| (*nid == id).then_some((e, *pos)));
 
-        if let Some(p) = found {
-            let _ = self.state.world.insert_one(p, LocalPlayer);
-            self.local_id = Some(id);
+        if let Some((e, pos)) = found {
+            let _ = self.state.world.insert(e, (LocalPlayer, PrevPosition(pos)));
         }
     }
 
