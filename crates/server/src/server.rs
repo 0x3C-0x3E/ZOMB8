@@ -32,7 +32,7 @@ use protocol::{
     packet::Packet,
     packets::{
         despawn_entity::PacketDespawnEntity,
-        level_data::PacketLevelData,
+        level_data::PacketLevelChunk,
         shoot::PacketShoot,
         snapshot::{EntityState, PacketSnapshot, TimerKind},
         spawn_entity::{
@@ -92,7 +92,7 @@ impl Server {
 
         let mut allocator = NetworkIdAllocator::new();
         let mut state = State::new();
-        Server::deserialize_world(&mut state.world, &mut allocator);
+        Server::deserialize_world(&mut state.world, &mut allocator, "assets/test.bin");
 
         let server_data = ServerData::new(WaveInfo::new(), &mut state.world);
 
@@ -110,8 +110,12 @@ impl Server {
         })
     }
 
-    pub fn deserialize_world(world: &mut World, allocator: &mut NetworkIdAllocator) {
-        let file = File::open("assets/world.bin")
+    pub fn deserialize_world(
+        world: &mut World,
+        allocator: &mut NetworkIdAllocator,
+        filepath: &str,
+    ) {
+        let file = File::open(filepath)
             .expect("could not open world.bin -> maybe you are in the wrong dir");
 
         let mut reader = BufReader::new(file);
@@ -342,7 +346,7 @@ impl Server {
             .map(|(n, pos)| (*n, pos.vec2()))
             .collect();
 
-        let payload = PacketLevelData::new(tiles);
+        let payload = PacketLevelChunk::new(1, 0, tiles);
         let packet = Packet::from_payload(payload)?;
 
         self.send_to(&packet, *sender_addr).await

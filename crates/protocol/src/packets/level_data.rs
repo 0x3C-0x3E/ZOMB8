@@ -7,17 +7,22 @@ use crate::{
 };
 
 #[derive(Debug, Serialize, Deserialize)]
-pub struct PacketLevelData {
+pub struct PacketLevelChunk {
+    pub total_chunks: u32,
+    pub chunk_id: u32,
     pub tiles: Vec<(ProtocolNetworkId, Vec2)>,
-    // TODO: pub sprite: SerializeRect
 }
 
-impl PacketPayload for PacketLevelData {
+impl PacketPayload for PacketLevelChunk {
     const KIND: PacketKind = PacketKind::LevelData;
 }
 
-impl PacketLevelData {
-    pub fn new(tiles: Vec<(ProtocolNetworkId, Vec2)>) -> Self {
-        Self { tiles }
+impl PacketLevelChunk {
+    pub fn new(total_chunks: u32, chunk_id: u32, tiles: Vec<(ProtocolNetworkId, Vec2)>) -> Self {
+        Self {
+            total_chunks,
+            chunk_id,
+            tiles,
+        }
     }
 }

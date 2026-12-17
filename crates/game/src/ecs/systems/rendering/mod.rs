@@ -87,7 +87,6 @@ impl RenderingState {
 }
 
 fn entity_rendering(state: &mut State, rd_state: &mut RenderingState) {
-    clear_background(Color::from_hex(0x727272));
     // clear_background(Color::from_hex(0x00_00_00));
 
     let camera = &rd_state.camera;
@@ -190,6 +189,8 @@ pub fn rendering_system(state: &mut State, player: Option<Entity>, rd_state: &mu
     rd_state.shader_state.check_screen_changed();
 
     rd_state.shader_state.begin_scene();
+    clear_background(Color::from_hex(0x727272));
+
     entity_rendering(state, rd_state);
     healthbar_rendering(state, rd_state);
 

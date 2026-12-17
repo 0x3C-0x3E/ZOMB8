@@ -32,7 +32,7 @@ use protocol::{
     packets::{
         despawn_entity::PacketDespawnEntity,
         input::{InputMap, PacketInput},
-        level_data::PacketLevelData,
+        level_data::PacketLevelChunk,
         request::{PacketRequest, RequestKind},
         set_player_id::PacketSetPlayerId,
         shoot::PacketShoot,
@@ -338,7 +338,7 @@ impl Client {
                 self.snapshot_handler(packet_snapshot);
             }
             PacketKind::LevelData => {
-                let packet_level_data: PacketLevelData = bincode::deserialize(&packet.payload)?;
+                let packet_level_data: PacketLevelChunk = bincode::deserialize(&packet.payload)?;
                 for (id, pos) in packet_level_data.tiles {
                     self.spawn_network_entity_from_state(
                         EntityState {
