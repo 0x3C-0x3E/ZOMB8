@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use crate::client::Client;
 use game::{
     ecs::{
@@ -12,133 +14,139 @@ use game::{
 use hecs::Entity;
 use protocol::{
     config_parser::tps,
-    packets::snapshot::{PacketSnapshot, TimerKind},
+    packets::snapshot::{EntityState, PacketSnapshot, TimerKind},
 };
 
 impl Client {
-    pub fn snapshot_handler(&mut self, packet_snapshot: PacketSnapshot) {
-        let fixed_dt: f32 = 1.0 / tps() as f32;
-
+    pub fn snapshot_handler(&mut self, snapshot: PacketSnapshot) {
         self.interp_timer = 0.0;
-        for (id, new_state) in packet_snapshot.entities {
-            let mut binding = self
-                .state
-                .world
-                .query::<(&NetworkId, &mut Position, &mut Velocity)>()
-                .with::<&SnapshotSync>();
-            let found = binding
-                .into_iter()
-                .find(|(net_id, _, _)| **net_id == id)
-                .map(|(_, pos, vel)| (pos, vel));
 
-            if let Some((pos, vel)) = found {
-                *pos = new_state.pos.into();
-                *vel = new_state.vel.into();
-                if Some(id) == self.local_id {
-                    drop(binding);
-                    self.last_maps
-                        .retain(|(seq, _)| *seq > packet_snapshot.last_ack_seq);
-                    if let Some(player) = self.player() {
-                        for (_, map) in self.last_maps.iter() {
-                            {
-                                let mut vel =
-                                    self.state.world.get::<&mut Velocity>(player).unwrap();
-                                input_system_for_player(&mut vel, map);
-                            }
-                            if let Some(player) = self.player() {
-                                physics_system_for_player(&self.state.world, player, fixed_dt);
-                            }
-                        }
-                    }
-                }
-            } else {
-                drop(binding);
-                self.spawn_network_entity_from_state(new_state, id);
-            }
-        }
+        let PacketSnapshot {
+            entities,
+            entity_health,
+            player_scores,
+            timers,
+            last_ack_seq,
+            ..
+        } = snapshot;
 
-        for (id, new_health) in packet_snapshot.entity_health {
-            let Some((is_this_player, prev_health)) = self
-                .state
-                .world
-                .query_mut::<(&NetworkId, &mut Health)>()
-                .with::<&SnapshotSync>()
-                .into_iter()
-                .find(|(net_id, _)| **net_id == id)
-                .map(|(net_id, prev_health)| (Some(*net_id) == self.local_id, prev_health))
-            else {
+        self.apply_entity_states(entities, last_ack_seq);
+
+        let index = self.network_index();
+        self.apply_health(&index, entity_health);
+        self.apply_scores(&index, player_scores);
+        self.apply_zombie_timers(&timers);
+    }
+
+    fn network_index(&self) -> HashMap<NetworkId, Entity> {
+        self.state
+            .world
+            .query::<(Entity, &NetworkId)>()
+            .with::<&SnapshotSync>()
+            .iter()
+            .map(|(e, id)| (*id, e))
+            .collect()
+    }
+
+    fn apply_entity_states(&mut self, entities: Vec<(NetworkId, EntityState)>, last_ack_seq: u32) {
+        let index = self.network_index();
+        let mut to_spawn = Vec::new();
+
+        for (id, new_state) in entities {
+            let Some(&e) = index.get(&id) else {
+                to_spawn.push((id, new_state));
                 continue;
             };
 
-            if is_this_player && prev_health.health > new_health.0 {
+            if let Ok((pos, vel)) = self
+                .state
+                .world
+                .query_one_mut::<(&mut Position, &mut Velocity)>(e)
+            {
+                *pos = new_state.pos.into();
+                *vel = new_state.vel.into();
+            }
+
+            if Some(id) == self.local_id {
+                self.reconcile_local_player(e, last_ack_seq);
+            }
+        }
+
+        for (id, state) in to_spawn {
+            self.spawn_network_entity_from_state(state, id);
+        }
+    }
+
+    fn reconcile_local_player(&mut self, player: Entity, last_ack_seq: u32) {
+        let dt = 1.0 / tps() as f32;
+        self.last_maps.retain(|(seq, _)| *seq > last_ack_seq);
+
+        for (_, map) in &self.last_maps {
+            if let Ok(mut vel) = self.state.world.get::<&mut Velocity>(player) {
+                input_system_for_player(&mut vel, map);
+            }
+            physics_system_for_player(&self.state.world, player, dt);
+        }
+    }
+
+    fn apply_health(
+        &mut self,
+        index: &HashMap<NetworkId, Entity>,
+        updates: Vec<(NetworkId, (u32, u32))>,
+    ) {
+        for (id, (new_health, new_max)) in updates {
+            let Some(&e) = index.get(&id) else {
+                continue;
+            };
+            let Ok(health) = self.state.world.query_one_mut::<&mut Health>(e) else {
+                continue;
+            };
+
+            let took_damage = health.health > new_health;
+            health.health = new_health;
+            health.max = new_max;
+
+            if took_damage && Some(id) == self.local_id {
                 self.rendering_state.shader_state.set_blood_material();
                 self.audio_handler.try_play_sound(SoundKind::Hit);
             }
-
-            prev_health.health = new_health.0;
-            prev_health.max = new_health.1;
         }
+    }
 
-        for (id, new_score) in packet_snapshot.player_scores {
-            let Some(prev_score) = self
-                .state
-                .world
-                .query_mut::<(&NetworkId, &mut Score)>()
-                .with::<&SnapshotSync>()
-                .into_iter()
-                .find(|(net_id, _)| **net_id == id)
-                .map(|(_, score)| score)
-            else {
+    fn apply_scores(&mut self, index: &HashMap<NetworkId, Entity>, updates: Vec<(NetworkId, u32)>) {
+        for (id, new_score) in updates {
+            let Some(&e) = index.get(&id) else {
                 continue;
             };
-
-            prev_score.0 = new_score;
+            if let Ok(score) = self.state.world.query_one_mut::<&mut Score>(e) {
+                score.0 = new_score;
+            }
         }
+    }
 
-        let mut timers_to_remove = Vec::new();
+    fn apply_zombie_timers(&mut self, timers: &[(NetworkId, TimerKind, f32)]) {
+        let zombie_timers: HashMap<NetworkId, f32> = timers
+            .iter()
+            .filter_map(|(id, kind, t)| match kind {
+                TimerKind::ZombieSpawnTimer => Some((*id, *t)),
+            })
+            .collect();
 
+        let mut expired = Vec::new();
         for (e, id, timer) in self
             .state
             .world
             .query_mut::<(Entity, &NetworkId, &mut ZombieSpawnTimer)>()
             .with::<&Zombie>()
         {
-            if let Some(new_time) = packet_snapshot
-                .timers
-                .iter()
-                .find(|(pid, _, _)| pid == id)
-                .map(|(_, _, new_time)| new_time)
-            {
-                timer.0 = *new_time;
-                if *new_time == 0.0 {
-                    timers_to_remove.push(e);
-                }
-            } else {
-                timers_to_remove.push(e);
+            match zombie_timers.get(id) {
+                Some(&t) if t > 0.0 => timer.0 = t,
+                _ => expired.push(e),
             }
         }
 
-        for e in timers_to_remove {
+        for e in expired {
             let _ = self.state.world.remove_one::<ZombieSpawnTimer>(e);
-        }
-
-        for (id, kind, new_time) in packet_snapshot.timers {
-            match kind {
-                TimerKind::ZombieSpawnTimer => {
-                    let Some(timer) = self
-                        .state
-                        .world
-                        .query_mut::<(&NetworkId, &mut ZombieSpawnTimer)>()
-                        .with::<&SnapshotSync>()
-                        .into_iter()
-                        .find(|(net_id, _)| **net_id == id)
-                        .map(|(_, timer)| timer)
-                    else {
-                        continue;
-                    };
-                    timer.0 = new_time;
-                }
-            }
         }
     }
 }
