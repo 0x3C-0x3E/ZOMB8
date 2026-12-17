@@ -1,5 +1,6 @@
 use ::glam::Vec2;
 
+use hecs::Entity;
 use macroquad::prelude::*;
 use protocol::packets::input::InputMap;
 
@@ -46,13 +47,13 @@ pub fn input_system_for_player(vel: &mut Velocity, input_map: &InputMap) {
     *vel = Velocity(dir);
 }
 
-pub fn input_system(state: &mut State, player_id: Option<NetworkId>, input_map: &InputMap) {
+pub fn input_system(state: &mut State, this_id: NetworkId, input_map: &InputMap) {
     for (id, vel) in state
         .world
         .query_mut::<(&NetworkId, &mut Velocity)>()
         .with::<&Player>()
     {
-        if Some(*id) != player_id {
+        if *id != this_id {
             continue;
         }
 

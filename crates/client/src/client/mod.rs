@@ -6,10 +6,7 @@ use std::collections::VecDeque;
 use game::{
     ecs::{
         components::snapshot_sync::SnapshotSync,
-        entities::{
-            player::{Player, PlayerShootTimer},
-            tile::Tile,
-        },
+        entities::{player::PlayerShootTimer, tile::Tile},
         network_id::NetworkId,
         systems::{
             input::{get_input_map, input_system},
@@ -27,7 +24,6 @@ use hecs::Entity;
 use macroquad::input::{MouseButton, is_mouse_button_down, mouse_position};
 use protocol::{
     config_parser::game_version,
-    network_id::ProtocolNetworkId,
     packet::Packet,
     packets::{
         despawn_entity::PacketDespawnEntity,
@@ -47,27 +43,15 @@ use tokio::sync::{
     watch,
 };
 
-pub struct ThisPlayer {
-    e: Entity,
-    id: NetworkId,
+pub struct LocalPlayer;
 
-    prev_position: Position,
-}
-
-impl ThisPlayer {
-    pub fn new(e: Entity, id: NetworkId) -> Self {
-        Self {
-            e,
-            id,
-            prev_position: Position(Vec2::ZERO),
-        }
-    }
-}
+#[derive(Clone, Copy)]
+pub struct PrevPosition(pub Position);
 
 pub struct Client {
     pub state: State,
 
-    pub this_player: Option<ThisPlayer>,
+    pub local_id: Option<NetworkId>,
 
     pub rendering_state: RenderingState,
     pub audio_handler: AudioHandler,
@@ -98,7 +82,7 @@ impl Client {
 
         Self {
             state,
-            this_player: None,
+            local_id: None,
 
             rendering_state,
             audio_handler: audio_manager,
@@ -117,163 +101,153 @@ impl Client {
         }
     }
 
-    pub fn set_this_player_id(&mut self, id: NetworkId) {
-        let Some(e) = self
-            .state
-            .world
-            .query_mut::<(Entity, &NetworkId)>()
-            .into_iter()
-            .find(|(_, e_id)| **e_id == id)
-            .map(|(e, _)| e)
-        else {
-            return;
-        };
-
-        self.this_player = Some(ThisPlayer::new(e, id));
-    }
-
-    pub fn get_player_state(&mut self) -> Option<(&mut Position, &mut Velocity)> {
-        let player = self.this_player?.e;
-
-        self.state
-            .world
-            .query_one_mut::<(&mut Position, &mut Velocity)>(player)
-            .ok()
-    }
-
     pub async fn send(&mut self, packet: Packet) {
         let _ = self.in_send.send(packet).await;
     }
 
-    fn is_allowed_to_shoot(&mut self) -> bool {
-        if let Some(player) = self.this_player.e {
-            let timer = self.state.world.get::<&PlayerShootTimer>(player).unwrap();
-            if timer.0 == 0.0 { true } else { false }
-        } else {
-            false
+    pub fn set_local_id(&mut self, id: NetworkId) {
+        self.local_id = Some(id);
+        self.tag_local_player(id);
+    }
+
+    pub fn tag_local_player(&mut self, id: NetworkId) {
+        let found = self
+            .state
+            .world
+            .query_mut::<(Entity, &NetworkId)>()
+            .into_iter()
+            .find_map(|(p, nid)| (*nid == id).then_some(p));
+
+        if let Some(p) = found {
+            let _ = self.state.world.insert_one(p, LocalPlayer);
+            self.local_id = Some(id);
         }
+    }
+
+    pub fn player(&self) -> Option<Entity> {
+        let mut q = self.state.world.query::<Entity>().with::<&LocalPlayer>();
+        q.iter().next()
+    }
+
+    pub fn get_player_state(&mut self) -> Option<(&mut Position, &mut Velocity)> {
+        let e = self.player()?;
+        self.state
+            .world
+            .query_one_mut::<(&mut Position, &mut Velocity)>(e)
+            .ok()
+    }
+
+    fn is_allowed_to_shoot(&self, player: Entity) -> bool {
+        self.state
+            .world
+            .get::<&PlayerShootTimer>(player)
+            .is_ok_and(|t| t.0 <= 0.0)
     }
 
     pub async fn input_system(&mut self) {
+        let (Some(player), Some(id)) = (self.player(), self.local_id) else {
+            return;
+        };
+
         let input_map = get_input_map();
         let _ = self.check_for_new_input(&input_map);
 
-        input_system(&mut self.state, self.this_player.id, &input_map);
+        input_system(&mut self.state, id, &input_map);
 
-        let is_allowed = self.is_allowed_to_shoot();
-
-        if is_mouse_button_down(MouseButton::Left)
-            && let Some((pos, _)) = self.get_player_state()
-            && let Some(id) = self.this_player.id
-            && is_allowed
-        {
-            let pos = *pos;
-            let render_pos = self.rendering_state.camera.get_render_pos(&pos);
-            let mouse_pos = glam::Vec2::new(mouse_position().0, mouse_position().1);
-
-            let direction = mouse_pos - Vec2::from(render_pos);
-            let angle = direction.y.atan2(direction.x).to_degrees();
-
-            let payload = PacketShoot::new(id, pos.vec2(), angle);
-            if let Ok(packet) = Packet::from_payload(payload) {
-                self.send(packet).await;
-            }
-
-            self.audio_handler.play_sound_once(SoundKind::Shoot);
-            if let Some(player) = self.this_player.e {
-                let mut timer = self
-                    .state
-                    .world
-                    .get::<&mut PlayerShootTimer>(player)
-                    .unwrap();
-                timer.0 = 0.3;
-            }
+        if !is_mouse_button_down(MouseButton::Left) || !self.is_allowed_to_shoot(player) {
+            return;
         }
-    }
 
-    pub fn set_local_prev_pos(&mut self) {
-        if let Some(player) = self.player {
-            self.prev_pos = *self
-                .state
-                .world
-                .get::<&Position>(player)
-                .expect("player has no position");
+        let Ok(pos) = self.state.world.get::<&Position>(player).map(|p| *p) else {
+            return;
+        };
+
+        let render_pos = self.rendering_state.camera.get_render_pos(&pos);
+        let mouse_pos = glam::Vec2::new(mouse_position().0, mouse_position().1);
+
+        let direction = mouse_pos - Vec2::from(render_pos);
+        let angle = direction.y.atan2(direction.x).to_degrees();
+
+        let payload = PacketShoot::new(id, pos.vec2(), angle);
+        if let Ok(packet) = Packet::from_payload(payload) {
+            self.send(packet).await;
+        }
+
+        self.audio_handler.play_sound_once(SoundKind::Shoot);
+
+        if let Ok(mut t) = self.state.world.get::<&mut PlayerShootTimer>(player) {
+            t.0 = 0.3;
         }
     }
 
     pub fn check_for_new_input(&mut self, current_map: &InputMap) -> anyhow::Result<()> {
-        let changed = self.last_sent_map.as_ref() != Some(current_map);
-        if changed {
-            self.input_seq += 1;
-            self.last_maps.push((self.input_seq, current_map.clone()));
+        let Some(id) = self.local_id else {
+            return Ok(());
+        };
 
-            let payload = PacketInput::new(self.player_id, self.input_seq, current_map.clone());
-            let packet = Packet::from_payload(payload)?;
-
-            self.input_send.send_replace(packet);
-            self.last_sent_map = Some(current_map.clone());
+        if self.last_sent_map.as_ref() == Some(current_map) {
+            return Ok(());
         }
+
+        self.input_seq += 1;
+        self.last_maps.push((self.input_seq, current_map.clone()));
+
+        let packet =
+            Packet::from_payload(PacketInput::new(id, self.input_seq, current_map.clone()))?;
+
+        self.input_send.send_replace(packet);
+        self.last_sent_map = Some(current_map.clone());
 
         Ok(())
     }
 
-    pub fn set_local_render_pos(&mut self, alpha: f32) {
-        if let Some(player) = self.player
-            && let Ok((render_pos, pos)) = self
-                .state
-                .world
-                .query_one::<(&mut RenderPosition, &Position)>(player)
-                .get()
+    pub fn set_local_prev_pos(&mut self) {
+        for (prev, pos) in self
+            .state
+            .world
+            .query_mut::<(&mut PrevPosition, &Position)>()
+            .with::<&LocalPlayer>()
         {
-            render_pos.render_pos_lerp(&self.prev_pos, &pos, alpha);
+            prev.0 = *pos;
+        }
+    }
+
+    pub fn set_local_render_pos(&mut self, alpha: f32) {
+        for (render_pos, prev, pos) in self
+            .state
+            .world
+            .query_mut::<(&mut RenderPosition, &PrevPosition, &Position)>()
+            .with::<&LocalPlayer>()
+        {
+            render_pos.render_pos_lerp(&prev.0, pos, alpha);
         }
     }
 
     pub fn set_net_render_pos(&mut self, alpha: f32) {
-        let mut snapshot_iter = self.last_snapshots.iter().rev();
-        let sn_after = snapshot_iter.next();
-        let sn_before = snapshot_iter.next();
+        let mut it = self.last_snapshots.iter().rev();
+        let (after, before) = (it.next(), it.next());
+
+        let pair = |id: &NetworkId| -> Option<(Position, Position)> {
+            let find = |sn: &PacketSnapshot| {
+                sn.entities
+                    .iter()
+                    .find(|(eid, _)| eid == id)
+                    .map(|(_, s)| Position(s.pos))
+            };
+            Some((find(before?)?, find(after?)?))
+        };
 
         for (render_pos, id, pos) in self
             .state
             .world
             .query_mut::<(&mut RenderPosition, &NetworkId, &Position)>()
             .with::<&SnapshotSync>()
+            .without::<&LocalPlayer>()
         {
-            if *id == self.player_id {
-                continue;
+            match pair(id) {
+                Some((b, a)) => render_pos.render_pos_lerp(&b, &a, alpha),
+                None => *render_pos = pos.vec2().into(),
             }
-            let Some(sn_before) = sn_before else {
-                *render_pos = pos.vec2().into();
-                continue;
-            };
-
-            let Some(sn_after) = sn_after else {
-                *render_pos = pos.vec2().into();
-                continue;
-            };
-
-            let Some(pos_before) = sn_before
-                .entities
-                .iter()
-                .find(|(eid, _)| eid == id)
-                .map(|(_, state)| state.pos)
-            else {
-                *render_pos = pos.vec2().into();
-                continue;
-            };
-
-            let Some(pos_after) = sn_after
-                .entities
-                .iter()
-                .find(|(eid, _)| eid == id)
-                .map(|(_, state)| state.pos)
-            else {
-                *render_pos = pos.vec2().into();
-                continue;
-            };
-
-            render_pos.render_pos_lerp(&Position(pos_before), &Position(pos_after), alpha);
         }
     }
 
@@ -284,7 +258,7 @@ impl Client {
     }
 
     pub async fn check_for_missing_critical_packets(&mut self) {
-        if self.player_id == ProtocolNetworkId(0) {
+        if self.local_id.is_none() {
             let payload = PacketRequest::new(RequestKind::PlayerId);
             if let Ok(packet) = Packet::from_payload(payload) {
                 self.send(packet).await;
@@ -340,18 +314,7 @@ impl Client {
             PacketKind::SetPlayerId => {
                 let packet_set_player_id: PacketSetPlayerId =
                     bincode::deserialize(&packet.payload)?;
-                self.set_this_player_id(packet_set_player_id.id);
-                let player = self
-                    .state
-                    .world
-                    .query_mut::<(Entity, &NetworkId)>()
-                    .with::<&Player>()
-                    .into_iter()
-                    .find(|(_, n)| **n == self.player_id)
-                    .map(|(e, _)| e)
-                    .expect("client player does not exist");
-
-                self.player = Some(player);
+                self.set_local_id(packet_set_player_id.id);
             }
             PacketKind::Snapshot => {
                 let packet_snapshot: PacketSnapshot = bincode::deserialize(&packet.payload)?;
