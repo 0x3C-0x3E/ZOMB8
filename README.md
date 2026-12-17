@@ -1,5 +1,5 @@
 # ZOMB8
-Multiplayer arena zombie shooter using the UDP transport layer protocl and the hecs ECS-System. Written in rust btw
+Multiplayer zombie arena shooter using UDP and the hecs ECS-System. Written in rust btw
 
 ## Building
 
@@ -25,6 +25,4 @@ port = 6969
 tps = 20
 ```
 
-
-# Todo
 

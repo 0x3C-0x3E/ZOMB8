@@ -3,3 +3,5 @@ server_ip = "192.168.2.63"
 port = 6969
 tps = 20
 version = "0.1.3-alpha"
+
+level_path = "assets/levels/arena01.bin"

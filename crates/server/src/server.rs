@@ -29,6 +29,7 @@ use game::{
     game::state::State,
 };
 use protocol::{
+    config_parser::level_path,
     packet::Packet,
     packets::{
         despawn_entity::PacketDespawnEntity,
@@ -92,7 +93,7 @@ impl Server {
 
         let mut allocator = NetworkIdAllocator::new();
         let mut state = State::new();
-        Server::deserialize_world(&mut state.world, &mut allocator, "assets/test.bin");
+        Server::deserialize_world(&mut state.world, &mut allocator, &level_path());
 
         let server_data = ServerData::new(WaveInfo::new(), &mut state.world);
 
@@ -121,7 +122,7 @@ impl Server {
         let mut reader = BufReader::new(file);
 
         let tiles: Vec<Vec2> =
-            bincode::deserialize_from(&mut reader).expect("deserialization error on world.bin");
+            bincode::deserialize_from(&mut reader).expect("deserialization error");
 
         for pos in tiles {
             let _ = Tile::spawn(world, pos.into(), allocator.allocate());

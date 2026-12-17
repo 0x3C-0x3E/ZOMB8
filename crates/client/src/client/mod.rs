@@ -6,14 +6,13 @@ use std::collections::VecDeque;
 
 use game::{
     ecs::{
-        components::snapshot_sync::SnapshotSync,
         entities::{player::PlayerShootTimer, tile::Tile},
         network_id::NetworkId,
         systems::{
             input::{get_input_map, input_system},
             rendering::RenderingState,
         },
-        transform::{Position, RenderPosition, Velocity},
+        transform::{Position, Velocity},
     },
     game::{
         audio_manager::{AudioHandler, SoundKind},

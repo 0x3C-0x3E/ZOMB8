@@ -10,6 +10,8 @@ pub struct Config {
     pub tps: u32,
     pub port: u16,
     pub version: String,
+
+    pub level_path: String,
 }
 
 pub fn parse_config() -> anyhow::Result<()> {
@@ -37,4 +39,8 @@ pub fn port() -> u16 {
 
 pub fn game_version() -> String {
     CONFIG.get().unwrap().version.clone()
+}
+
+pub fn level_path() -> String {
+    CONFIG.get().unwrap().level_path.clone()
 }
