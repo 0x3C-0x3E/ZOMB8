@@ -13,6 +13,7 @@ use crate::ecs::{
         snapshot_sync::SnapshotSync,
         sprite::Sprite,
         transform::Position,
+        weapons::CurrentWeapon,
     },
     network_id::NetworkId,
     transform::{RenderPosition, Velocity},
@@ -25,7 +26,7 @@ impl Player {
     pub fn spawn(world: &mut World, pos: Position, network_id: NetworkId) -> Entity {
         world.spawn((
             Player,
-            CurrentWeapon::set_weapon(),
+            CurrentWeapon::default(),
             Health::new(100, 100),
             Score(0),
             pos,
@@ -52,48 +53,5 @@ impl Player {
                 state: Box::new(PlayerAnimState::default()),
             },
         ))
-    }
-}
-
-pub struct CurrentWeapon {
-    shoot_timer: f32,
-    max_shoot_timer: f32,
-    bullets: u32,
-    max_bullets: u32,
-    pub kind: WeaponKind,
-}
-
-pub enum WeaponKind {
-    Pistol,
-}
-
-impl CurrentWeapon {
-    pub fn set_weapon() -> Self {
-        Self {
-            shoot_timer: 0.0,
-            max_shoot_timer: 0.3,
-            bullets: 15,
-            max_bullets: 15,
-            kind: WeaponKind::Pistol,
-        }
-    }
-
-    pub fn update(&mut self, dt: f32) {
-        self.shoot_timer -= dt;
-        if self.shoot_timer < 0.0 {
-            self.shoot_timer = 0.0;
-        }
-    }
-
-    pub fn allowed_to_shoot(&self) -> bool {
-        self.shoot_timer == 0.0 && self.bullets > 0
-    }
-
-    pub fn reload(&mut self) {
-        self.bullets = self.max_bullets;
-    }
-
-    pub fn reset_timer(&mut self) {
-        self.shoot_timer = self.max_shoot_timer;
     }
 }

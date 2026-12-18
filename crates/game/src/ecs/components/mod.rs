@@ -6,3 +6,4 @@ pub mod score;
 pub mod snapshot_sync;
 pub mod sprite;
 pub mod transform;
+pub mod weapons;

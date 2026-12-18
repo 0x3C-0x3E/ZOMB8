@@ -14,7 +14,9 @@ use hecs::{Entity, World};
 
 use game::{
     ecs::{
-        components::{health::Health, score::Score, snapshot_sync::SnapshotSync},
+        components::{
+            health::Health, score::Score, snapshot_sync::SnapshotSync, weapons::WeaponKind,
+        },
         entities::{
             bullet::Bullet,
             health_pack::HealthPack,
@@ -35,6 +37,7 @@ use protocol::{
     packets::{
         despawn_entity::PacketDespawnEntity,
         level_data::PacketLevelChunk,
+        set_weapon::PacketSetWeapon,
         shoot::PacketShoot,
         snapshot::{EntityState, PacketSnapshot, TimerKind},
         spawn_entity::{
@@ -214,6 +217,14 @@ impl Server {
         for (e, id, client_addr) in despawn_players {
             let _ = self.despawn_entity(e, id).await;
             let _ = self.create_new_player(client_addr).await;
+        }
+    }
+
+    pub async fn send_set_weapons(&mut self, new_weapons: Vec<(NetworkId, WeaponKind)>) {
+        for (id, kind) in new_weapons {
+            let payload = PacketSetWeapon::new(id, kind as u8);
+            let packet = Packet::from_payload(payload).unwrap();
+            self.send_to_all(&packet).await;
         }
     }
 

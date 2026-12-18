@@ -4,9 +4,11 @@ pub mod spawn_despawn_handler;
 
 use std::collections::VecDeque;
 
+use anyhow::{Context, bail};
 use game::{
     ecs::{
-        entities::{player::CurrentWeapon, tile::Tile},
+        components::weapons::{CurrentWeapon, WeaponDb, WeaponKind},
+        entities::tile::Tile,
         network_id::NetworkId,
         systems::{
             input::{get_input_map, input_system},
@@ -31,6 +33,7 @@ use protocol::{
         level_data::PacketLevelChunk,
         request::{PacketRequest, RequestKind},
         set_player_id::PacketSetPlayerId,
+        set_weapon::PacketSetWeapon,
         shoot::PacketShoot,
         snapshot::{EntityState, PacketSnapshot},
         spawn_entity::{EntityKind, PacketSpawnEntity},
@@ -56,6 +59,8 @@ pub struct Client {
     pub rendering_state: RenderingState,
     pub audio_handler: AudioHandler,
 
+    pub weapon_db: WeaponDb,
+
     pub out_recv: Receiver<Packet>,
     pub in_send: Sender<Packet>,
 
@@ -80,12 +85,15 @@ impl Client {
         let rendering_state = RenderingState::new().await;
         let audio_manager = AudioHandler::load_sounds().await;
 
+        let weapon_db = WeaponDb::load("assets/weapons.json");
+
         Self {
             state,
             local_id: None,
 
             rendering_state,
             audio_handler: audio_manager,
+            weapon_db,
 
             out_recv,
             in_send,
@@ -264,6 +272,21 @@ impl Client {
                 let packet_set_player_id: PacketSetPlayerId =
                     bincode::deserialize(&packet.payload)?;
                 self.set_local_id(packet_set_player_id.id);
+            }
+            PacketKind::SetWeapon => {
+                let packet_set_weapon: PacketSetWeapon = bincode::deserialize(&packet.payload)?;
+                if Some(packet_set_weapon.id) == self.local_id {
+                    let player = self.player().context("no player")?;
+                    let weapon = self
+                        .state
+                        .world
+                        .query_one::<&mut CurrentWeapon>(player)
+                        .get()?;
+                    let Ok(kind) = WeaponKind::try_from(packet_set_weapon.weapon_kind) else {
+                        bail!("invalid weapon kind");
+                    };
+                    weapon.set(kind, self.weapon_db.get(kind));
+                }
             }
             PacketKind::Snapshot => {
                 let packet_snapshot: PacketSnapshot = bincode::deserialize(&packet.payload)?;

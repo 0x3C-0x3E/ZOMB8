@@ -21,6 +21,7 @@ pub enum PacketKind {
     Snapshot,
     Input,
     Shoot,
+    SetWeapon,
 }
 
 impl From<PacketKind> for u8 {

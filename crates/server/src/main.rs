@@ -52,7 +52,9 @@ async fn main() -> anyhow::Result<()> {
         let mut remove = zombie_collision_system(&mut server.state.world);
         remove.extend(bullet_movement_system(&mut server.state.world));
         remove.extend(health_pack_update_system(&mut server.state.world));
-        remove.extend(weapon_crate_update_system(&mut server.state.world));
+        let (crates, new_weapons) = weapon_crate_update_system(&mut server.state.world);
+        server.send_set_weapons(new_weapons).await;
+        remove.extend(crates);
         for (entity, id) in remove {
             let _ = server.despawn_entity(entity, id).await;
         }
