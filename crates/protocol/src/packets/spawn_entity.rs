@@ -13,6 +13,7 @@ pub enum EntityKind {
     Zombie,
     Bullet,
     HealthPack,
+    WeaponCrate,
 }
 
 #[derive(Serialize, Deserialize)]

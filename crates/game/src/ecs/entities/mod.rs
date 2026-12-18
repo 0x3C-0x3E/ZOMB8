@@ -4,4 +4,5 @@ pub mod health_pack;
 pub mod particle;
 pub mod player;
 pub mod tile;
+pub mod weapon_crate;
 pub mod zombie;

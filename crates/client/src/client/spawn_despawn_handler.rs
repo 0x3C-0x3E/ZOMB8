@@ -6,6 +6,7 @@ use game::{
             particle::{Particle, ParticleKind},
             player::Player,
             tile::Tile,
+            weapon_crate::WeaponCrate,
             zombie::Zombie,
         },
         network_id::NetworkId,
@@ -56,6 +57,9 @@ impl Client {
             EntityKind::HealthPack => {
                 HealthPack::spawn(&mut self.state.world, Position::from(state.pos), network_id)
             }
+            EntityKind::WeaponCrate => {
+                WeaponCrate::spawn(&mut self.state.world, Position::from(state.pos), network_id)
+            }
         }
     }
 
@@ -95,6 +99,10 @@ impl Client {
                     self.spawn_particles(e, ParticleKind::BulletCollision);
                 }
                 EntityKind::HealthPack => {
+                    self.spawn_particles(e, ParticleKind::BulletCollision);
+                    self.audio_handler.play_sound_once(SoundKind::HealthPack);
+                }
+                EntityKind::WeaponCrate => {
                     self.spawn_particles(e, ParticleKind::BulletCollision);
                     self.audio_handler.play_sound_once(SoundKind::HealthPack);
                 }

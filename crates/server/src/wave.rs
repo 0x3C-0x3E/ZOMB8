@@ -64,6 +64,10 @@ impl Server {
             .spawn_health_pack(self.choose_position(&level_constrains).into())
             .await;
 
+        let _ = self
+            .spawn_weapon_crate(self.choose_position(&level_constrains).into())
+            .await;
+
         self.server_data.wave_info.max_health += 10;
         self.server_data.wave_info.zomie_count += 2;
     }

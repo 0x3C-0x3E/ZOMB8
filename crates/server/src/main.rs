@@ -6,6 +6,7 @@ use game::ecs::systems::{
     pathfinding::zombie_pathfinding_system,
     physics::physics_system,
     timers::zombie_update_timers,
+    weapon_crate_update::weapon_crate_update_system,
     zombie_movement::{zombie_collision_system, zombie_movement_system},
 };
 use protocol::config_parser::{parse_config, tps};
@@ -51,6 +52,7 @@ async fn main() -> anyhow::Result<()> {
         let mut remove = zombie_collision_system(&mut server.state.world);
         remove.extend(bullet_movement_system(&mut server.state.world));
         remove.extend(health_pack_update_system(&mut server.state.world));
+        remove.extend(weapon_crate_update_system(&mut server.state.world));
         for (entity, id) in remove {
             let _ = server.despawn_entity(entity, id).await;
         }

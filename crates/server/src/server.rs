@@ -20,6 +20,7 @@ use game::{
             health_pack::HealthPack,
             player::Player,
             tile::Tile,
+            weapon_crate::WeaponCrate,
             zombie::{Zombie, ZombieSpawnTimer},
         },
         network_id::NetworkId,
@@ -246,6 +247,15 @@ impl Server {
         let _ = HealthPack::spawn(&mut self.state.world, pos, id);
 
         let _ = self.spawn_entity(id, EntityKind::HealthPack, pos.vec2());
+
+        Ok(())
+    }
+
+    pub async fn spawn_weapon_crate(&mut self, pos: Position) -> anyhow::Result<()> {
+        let id = self.allocator.allocate();
+        let _ = WeaponCrate::spawn(&mut self.state.world, pos, id);
+
+        let _ = self.spawn_entity(id, EntityKind::WeaponCrate, pos.vec2());
 
         Ok(())
     }
