@@ -6,7 +6,7 @@ use std::collections::VecDeque;
 
 use game::{
     ecs::{
-        entities::{player::PlayerShootTimer, tile::Tile},
+        entities::{player::CurrentWeapon, tile::Tile},
         network_id::NetworkId,
         systems::{
             input::{get_input_map, input_system},
@@ -139,8 +139,8 @@ impl Client {
     fn is_allowed_to_shoot(&self, player: Entity) -> bool {
         self.state
             .world
-            .get::<&PlayerShootTimer>(player)
-            .is_ok_and(|t| t.0 <= 0.0)
+            .get::<&CurrentWeapon>(player)
+            .is_ok_and(|t| t.allowed_to_shoot())
     }
 
     pub async fn input_system(&mut self) {
@@ -174,8 +174,8 @@ impl Client {
 
         self.audio_handler.play_sound_once(SoundKind::Shoot);
 
-        if let Ok(mut t) = self.state.world.get::<&mut PlayerShootTimer>(player) {
-            t.0 = 0.3;
+        if let Ok(mut w) = self.state.world.get::<&mut CurrentWeapon>(player) {
+            w.reset_timer();
         }
     }
 

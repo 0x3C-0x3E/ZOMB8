@@ -1,6 +1,6 @@
 use hecs::{Entity, World};
 
-use crate::ecs::entities::{player::PlayerShootTimer, zombie::ZombieSpawnTimer};
+use crate::ecs::entities::{player::CurrentWeapon, zombie::ZombieSpawnTimer};
 
 pub fn zombie_update_timers(world: &mut World, dt: f32) {
     let timers_to_remove: Vec<Entity> = world
@@ -19,11 +19,8 @@ pub fn zombie_update_timers(world: &mut World, dt: f32) {
     }
 }
 
-pub fn players_update_shoot_timers(world: &mut World, dt: f32) {
-    for t in world.query_mut::<&mut PlayerShootTimer>() {
-        t.0 -= dt;
-        if t.0 < 0.0 {
-            t.0 = 0.0;
-        }
+pub fn players_update_weapon(world: &mut World, dt: f32) {
+    for w in world.query_mut::<&mut CurrentWeapon>() {
+        w.update(dt);
     }
 }
