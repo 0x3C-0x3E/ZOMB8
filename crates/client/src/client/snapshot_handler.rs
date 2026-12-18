@@ -51,8 +51,10 @@ impl Client {
     fn apply_entity_states(&mut self, entities: Vec<(NetworkId, EntityState)>, last_ack_seq: u32) {
         let index = self.network_index();
         let mut to_spawn = Vec::new();
+        let mut to_retain = Vec::new();
 
         for (id, new_state) in entities {
+            to_retain.push(id);
             let Some(&e) = index.get(&id) else {
                 to_spawn.push((id, new_state));
                 continue;
@@ -74,6 +76,12 @@ impl Client {
 
         for (id, state) in to_spawn {
             self.spawn_network_entity_from_state(state, id);
+        }
+
+        for (id, e) in index {
+            if !to_retain.contains(&id) {
+                let _ = self.state.world.despawn(e);
+            }
         }
     }
 
