@@ -1,6 +1,11 @@
 use crate::{
     ecs::{
-        components::{health::Health, score::Score, sprite::Sprite},
+        components::{
+            health::Health,
+            score::Score,
+            sprite::Sprite,
+            weapons::{CurrentWeapon, WeaponKind},
+        },
         systems::rendering::RenderingState,
     },
     game::state::State,
@@ -10,9 +15,7 @@ use hecs::Entity;
 use macroquad::{miniquad::window::show_mouse, prelude::*};
 
 pub fn draw_ui(state: &mut State, rd_state: &RenderingState, player: Option<Entity>) {
-    let player = if let Some(player) = player {
-        player
-    } else {
+    let Some(player) = player else {
         return;
     };
 
@@ -29,6 +32,42 @@ pub fn draw_ui(state: &mut State, rd_state: &RenderingState, player: Option<Enti
         &format!("Wave {0}", state.current_wave),
         screen_width() / 2.0 - dimm.width / 2.0,
         50.0,
+    );
+
+    let weapon = state.world.get::<&mut CurrentWeapon>(player).unwrap();
+    draw_current_weapon(rd_state, weapon.kind);
+}
+
+fn draw_current_weapon(rd_state: &RenderingState, kind: WeaponKind) {
+    let camera = &rd_state.camera;
+    let rect = match kind {
+        WeaponKind::Pistol => Rect::new(0.0, 0.0, 8.0, 8.0),
+        WeaponKind::Shotgun => Rect::new(0.0, 8.0, 8.0, 8.0),
+    };
+
+    let sprite = Sprite {
+        id: "spritesheet".to_string(),
+        rect,
+    };
+
+    let params = DrawTextureParams {
+        dest_size: Some(Vec2 {
+            x: sprite.rect.w * camera.scale,
+            y: sprite.rect.h * camera.scale,
+        }),
+        source: Some(sprite.rect),
+        ..Default::default()
+    };
+
+    draw_texture_ex(
+        rd_state
+            .texture_manager
+            .get_texture(&sprite.id)
+            .expect("invalid texture"),
+        screen_width() - (sprite.rect.w * camera.scale) * 0.5 - 50.0,
+        50.0,
+        WHITE,
+        params,
     );
 }
 

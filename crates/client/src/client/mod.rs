@@ -282,8 +282,7 @@ impl Client {
                         bail!("invalid weapon kind");
                     };
 
-                    let mut query = self.state.world.query_one::<&mut CurrentWeapon>(player);
-                    let weapon = query.get()?;
+                    let mut weapon = self.state.world.get::<&mut CurrentWeapon>(player)?;
                     weapon.set(kind, self.weapon_db.get(kind));
                 }
             }
