@@ -277,14 +277,13 @@ impl Client {
                 let packet_set_weapon: PacketSetWeapon = bincode::deserialize(&packet.payload)?;
                 if Some(packet_set_weapon.id) == self.local_id {
                     let player = self.player().context("no player")?;
-                    let weapon = self
-                        .state
-                        .world
-                        .query_one::<&mut CurrentWeapon>(player)
-                        .get()?;
+
                     let Ok(kind) = WeaponKind::try_from(packet_set_weapon.weapon_kind) else {
                         bail!("invalid weapon kind");
                     };
+
+                    let mut query = self.state.world.query_one::<&mut CurrentWeapon>(player);
+                    let weapon = query.get()?;
                     weapon.set(kind, self.weapon_db.get(kind));
                 }
             }
