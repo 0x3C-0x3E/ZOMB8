@@ -23,7 +23,10 @@ use game::{
 };
 use glam::Vec2;
 use hecs::Entity;
-use macroquad::input::{MouseButton, is_mouse_button_down, mouse_position};
+use macroquad::{
+    input::{MouseButton, is_mouse_button_down, mouse_position},
+    rand,
+};
 use protocol::{
     config_parser::game_version,
     packet::Packet,
@@ -175,9 +178,26 @@ impl Client {
         let direction = mouse_pos - Vec2::from(render_pos);
         let angle = direction.y.atan2(direction.x).to_degrees();
 
+        let is_shotgun = {
+            let Ok(weapon) = self.state.world.get::<&CurrentWeapon>(player) else {
+                return;
+            };
+            weapon.kind == WeaponKind::Shotgun
+        };
+
         let payload = PacketShoot::new(id, pos.vec2(), angle);
         if let Ok(packet) = Packet::from_payload(payload) {
             self.send(packet).await;
+        }
+
+        if is_shotgun {
+            for _ in 0..3 {
+                let payload =
+                    PacketShoot::new(id, pos.vec2(), angle + rand::gen_range(-30.0, 30.0));
+                if let Ok(packet) = Packet::from_payload(payload) {
+                    self.send(packet).await;
+                }
+            }
         }
 
         self.audio_handler.play_sound_once(SoundKind::Shoot);
