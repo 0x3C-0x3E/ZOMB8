@@ -73,6 +73,7 @@ pub struct Client {
     pub last_sent_map: Option<InputMap>,
 
     pub last_snapshots: VecDeque<PacketSnapshot>,
+    pub last_applied_tick: Option<u64>,
     pub interp_timer: f32,
 
     pub verified: bool,
@@ -107,6 +108,7 @@ impl Client {
             last_sent_map: None,
 
             last_snapshots: VecDeque::with_capacity(5),
+            last_applied_tick: None,
             interp_timer: 0.0,
             verified: false,
         }
@@ -318,12 +320,21 @@ impl Client {
                 }
             }
             PacketKind::Snapshot => {
-                let packet_snapshot: PacketSnapshot = bincode::deserialize(&packet.payload)?;
-                self.last_snapshots.push_back(packet_snapshot.clone());
+                let snapshot: PacketSnapshot = bincode::deserialize(&packet.payload)?;
+                if let Some(last) = self.last_applied_tick {
+                    if snapshot.tick <= last {
+                        return Ok(());
+                    }
+                }
+
+                self.last_snapshots.push_back(snapshot.clone());
                 if self.last_snapshots.len() > 5 {
                     self.last_snapshots.pop_front();
                 }
-                self.snapshot_handler(packet_snapshot).await;
+
+                self.last_applied_tick = Some(snapshot.tick);
+
+                self.snapshot_handler(snapshot).await;
             }
             PacketKind::LevelChunk => {
                 let packet_level_data: PacketLevelChunk = bincode::deserialize(&packet.payload)?;
