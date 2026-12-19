@@ -31,6 +31,9 @@ tps = 20
 - [ ] different player colors
 - [ ] more guns
 - [ ] bombs
+- [ ] health packs give you extra health when full
+- [ ] optional to pick up weapon crates
+- [ ] username system
 - [ ] server side anticheat
 - [ ] lobby map
 - [ ] using a HashMap<NetworkID, Entity> on the server for O(1)
