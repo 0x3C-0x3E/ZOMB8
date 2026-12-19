@@ -1,4 +1,4 @@
 {
-  "pistol":  { "max_shoot_timer": 0.3, "max_bullets": 15 },
-  "shotgun": { "max_shoot_timer": 1.0, "max_bullets": 6 }
+  "pistol":  { "max_shoot_timer": 0.3, "max_bullets": 8 },
+  "shotgun": { "max_shoot_timer": 1.0, "max_bullets": 3 }
 } 

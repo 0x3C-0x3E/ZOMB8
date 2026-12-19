@@ -35,10 +35,15 @@ pub fn draw_ui(state: &mut State, rd_state: &RenderingState, player: Option<Enti
     );
 
     let weapon = state.world.get::<&mut CurrentWeapon>(player).unwrap();
-    draw_current_weapon(rd_state, weapon.kind);
+    draw_current_weapon(rd_state, weapon.kind, weapon.max_bullets, weapon.bullets);
 }
 
-fn draw_current_weapon(rd_state: &RenderingState, kind: WeaponKind) {
+fn draw_current_weapon(
+    rd_state: &RenderingState,
+    kind: WeaponKind,
+    max_bullets: u32,
+    bullets: u32,
+) {
     let camera = &rd_state.camera;
     let rect = match kind {
         WeaponKind::Pistol => Rect::new(0.0, 0.0, 8.0, 8.0),
@@ -70,6 +75,65 @@ fn draw_current_weapon(rd_state: &RenderingState, kind: WeaponKind) {
             .get_texture(&sprite.id)
             .expect("invalid texture"),
         pos.0,
+        pos.1,
+        WHITE,
+        params,
+    );
+
+    let pos = (10.0, 80.0);
+
+    let left = Sprite {
+        id: "spritesheet".to_string(),
+        rect: if bullets > 0 {
+            Rect::new(40.0, 8.0, 6.0, 8.0)
+        } else {
+            Rect::new(48.0, 8.0, 6.0, 8.0)
+        },
+    };
+
+    let right = Sprite {
+        id: "spritesheet".to_string(),
+        rect: if bullets == max_bullets {
+            Rect::new(40.0, 24.0, 6.0, 8.0)
+        } else {
+            Rect::new(48.0, 24.0, 6.0, 8.0)
+        },
+    };
+
+    draw_magazine_part(left, pos, 0.0, rd_state);
+
+    let mut middle = Sprite {
+        id: "spritesheet".to_string(),
+        rect: Rect::new(40.0, 16.0, 3.0, 8.0),
+    };
+
+    let mut x_shift = 6.0;
+    for i in 1..max_bullets - 1 {
+        middle.rect.x = if bullets > i { 40.0 } else { 48.0 };
+        draw_magazine_part(middle.clone(), pos, x_shift, rd_state);
+        x_shift += 3.0;
+    }
+
+    draw_magazine_part(right, pos, x_shift, rd_state);
+}
+
+fn draw_magazine_part(part: Sprite, pos: (f32, f32), x_shift: f32, rd_state: &RenderingState) {
+    let camera = &rd_state.camera;
+    let params = DrawTextureParams {
+        dest_size: Some(Vec2 {
+            x: part.rect.w * camera.scale,
+            y: part.rect.h * camera.scale,
+        }),
+        source: Some(part.rect),
+        ..Default::default()
+    };
+
+    draw_texture_ex(
+        rd_state
+            .texture_manager
+            .get_texture(&part.id)
+            .expect("invalid texture"),
+        pos.0 + x_shift * camera.scale,
         pos.1,
         WHITE,
         params,

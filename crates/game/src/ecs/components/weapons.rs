@@ -92,6 +92,10 @@ impl CurrentWeapon {
         self.bullets = self.max_bullets;
     }
 
+    pub fn shoot(&mut self) {
+        self.bullets = self.bullets.saturating_sub(1);
+    }
+
     pub fn reset_timer(&mut self) {
         self.shoot_timer = self.max_shoot_timer;
     }
