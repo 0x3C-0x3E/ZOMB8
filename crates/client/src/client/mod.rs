@@ -205,6 +205,9 @@ impl Client {
         if let Ok(mut w) = self.state.world.get::<&mut CurrentWeapon>(player) {
             w.reset_timer();
             w.shoot();
+            if w.bullets == 0 {
+                w.reload();
+            }
         }
     }
 

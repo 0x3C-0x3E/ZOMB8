@@ -25,6 +25,7 @@ impl TryFrom<u8> for WeaponKind {
 pub struct WeaponDef {
     pub max_shoot_timer: f32,
     pub max_bullets: u32,
+    pub max_reload_timer: f32,
 }
 
 pub struct WeaponDb(HashMap<WeaponKind, WeaponDef>);
@@ -42,6 +43,10 @@ impl WeaponDb {
 pub struct CurrentWeapon {
     pub shoot_timer: f32,
     pub max_shoot_timer: f32,
+
+    pub reload_timer: f32,
+    pub max_reload_timer: f32,
+
     pub bullets: u32,
     pub max_bullets: u32,
     pub kind: WeaponKind,
@@ -53,6 +58,10 @@ impl CurrentWeapon {
         Self {
             shoot_timer: 0.0,
             max_shoot_timer: def.max_shoot_timer,
+
+            reload_timer: 0.0,
+            max_reload_timer: def.max_reload_timer,
+
             bullets: def.max_bullets,
             max_bullets: def.max_bullets,
             kind,
@@ -63,14 +72,21 @@ impl CurrentWeapon {
         self.kind = kind;
         self.shoot_timer = 0.0;
         self.max_shoot_timer = def.max_shoot_timer;
+
+        self.reload_timer = 0.0;
+        self.max_reload_timer = def.max_reload_timer;
+
         self.bullets = def.max_bullets;
         self.max_bullets = def.max_bullets;
     }
 
+    // TODO: Fix this
     pub fn default() -> Self {
         Self {
             shoot_timer: 0.0,
             max_shoot_timer: 0.3,
+            max_reload_timer: 0.6,
+            reload_timer: 0.0,
             bullets: 10,
             max_bullets: 10,
             kind: WeaponKind::Pistol,
@@ -78,9 +94,17 @@ impl CurrentWeapon {
     }
 
     pub fn update(&mut self, dt: f32) {
-        self.shoot_timer -= dt;
-        if self.shoot_timer < 0.0 {
-            self.shoot_timer = 0.0;
+        if self.reload_timer > 0.0 {
+            self.reload_timer -= dt;
+            if self.reload_timer < 0.0 {
+                self.bullets = self.max_bullets;
+                self.reload_timer = 0.0;
+            }
+        } else {
+            self.shoot_timer -= dt;
+            if self.shoot_timer < 0.0 {
+                self.shoot_timer = 0.0;
+            }
         }
     }
 
@@ -89,7 +113,9 @@ impl CurrentWeapon {
     }
 
     pub fn reload(&mut self) {
-        self.bullets = self.max_bullets;
+        if self.reload_timer == 0.0 {
+            self.reload_timer = self.max_reload_timer;
+        }
     }
 
     pub fn shoot(&mut self) {
