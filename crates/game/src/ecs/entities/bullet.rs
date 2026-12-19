@@ -25,19 +25,20 @@ impl Bullet {
     pub fn spawn(
         world: &mut World,
         pos: Position,
+        vel: Velocity,
         rotation: Option<f32>,
         network_id: NetworkId,
         player_id: NetworkId,
-        weapon_kind: Option<WeaponKind>,
+        weapon_kind: WeaponKind,
     ) -> Entity {
-        let entity = world.spawn((
+        world.spawn((
             Bullet,
             pos,
+            vel,
             RenderPosition::from(pos),
             SnapshotSync(EntityKind::Bullet),
             EntityKind::Bullet,
             CollisionMesh::from_rect(Rect::new(1.0, 1.0, 6.0, 6.0)),
-            Velocity(Vec2::ZERO),
             Moveable,
             network_id,
             LinkedPlayerId(player_id),
@@ -51,10 +52,7 @@ impl Bullet {
                 },
             ),
             Rotation(rotation.unwrap_or(0.0)),
-        ));
-        if let Some(weapon_kind) = weapon_kind {
-            world.insert_one(entity, weapon_kind).unwrap();
-        }
-        entity
+            weapon_kind,
+        ))
     }
 }

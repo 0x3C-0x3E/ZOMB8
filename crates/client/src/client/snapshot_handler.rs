@@ -74,8 +74,10 @@ impl Client {
             }
         }
 
-        for (id, state) in to_spawn {
-            self.spawn_network_entity_from_state(state, id);
+        for (id, _state) in to_spawn {
+            println!("{:?} is missing", id);
+            // we need more information about the entity to properly spawn it, so we should
+            // sent a missing entity packet to the server to get that information.
         }
 
         for (id, e) in index {

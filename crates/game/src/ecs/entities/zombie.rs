@@ -27,12 +27,12 @@ impl Zombie {
         world: &mut World,
         pos: Position,
         network_id: NetworkId,
-        max_health: Option<u32>,
+        max_health: u32,
     ) -> Entity {
         world.spawn((
             Zombie,
             ZombieSpawnTimer(2.5),
-            Health::new(max_health.unwrap_or(50), max_health.unwrap_or(50)),
+            Health::new(max_health, max_health),
             pos,
             RenderPosition::from(pos),
             SnapshotSync(EntityKind::Zombie),

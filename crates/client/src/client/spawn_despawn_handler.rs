@@ -1,5 +1,6 @@
 use game::{
     ecs::{
+        components::weapons::WeaponKind,
         entities::{
             bullet::Bullet,
             health_pack::HealthPack,
@@ -10,67 +11,45 @@ use game::{
             zombie::Zombie,
         },
         network_id::NetworkId,
-        transform::Position,
+        transform::{Position, Velocity},
     },
     game::audio_manager::SoundKind,
 };
 use glam::Vec2;
 use hecs::Entity;
-use protocol::{
-    network_id::ProtocolNetworkId,
-    packets::{
-        despawn_entity::PacketDespawnEntity,
-        snapshot::EntityState,
-        spawn_entity::{EntityKind, PacketSpawnEntity},
-    },
+use protocol::packets::{
+    despawn_entity::PacketDespawnEntity,
+    spawn_entity::{EntityKind, PacketSpawnEntity, SpawnData},
 };
 
 use crate::client::Client;
 
 impl Client {
-    pub fn spawn_network_entity_from_state(
-        &mut self,
-        state: EntityState,
-        network_id: NetworkId,
-    ) -> Entity {
-        use protocol::packets::spawn_entity::EntityKind;
-        match state.kind {
-            EntityKind::Tile => {
-                Tile::spawn(&mut self.state.world, Position::from(state.pos), network_id)
-            }
-            EntityKind::Player => {
-                Player::spawn(&mut self.state.world, Position::from(state.pos), network_id)
-            }
-            EntityKind::Zombie => Zombie::spawn(
-                &mut self.state.world,
-                Position::from(state.pos),
-                network_id,
-                None,
-            ),
-            EntityKind::Bullet => Bullet::spawn(
-                &mut self.state.world,
-                Position::from(state.pos),
-                None,
-                network_id,
-                ProtocolNetworkId(0),
-                None,
-            ),
-            EntityKind::HealthPack => {
-                HealthPack::spawn(&mut self.state.world, Position::from(state.pos), network_id)
-            }
-            EntityKind::WeaponCrate => {
-                WeaponCrate::spawn(&mut self.state.world, Position::from(state.pos), network_id)
-            }
-        }
-    }
-
     pub fn spawn_network_entity(&mut self, packet: PacketSpawnEntity) -> Entity {
-        let state = EntityState {
-            kind: packet.kind,
-            pos: packet.pos,
-            vel: Vec2::ZERO,
-        };
-        self.spawn_network_entity_from_state(state, packet.network_id)
+        let id = packet.network_id;
+        let pos = Position::from(packet.pos);
+
+        match packet.data {
+            SpawnData::Tile => Tile::spawn(&mut self.state.world, pos, id),
+            SpawnData::Player => Player::spawn(&mut self.state.world, pos, id),
+            SpawnData::Zombie { max_health } => {
+                Zombie::spawn(&mut self.state.world, pos, id, max_health)
+            }
+            SpawnData::Bullet {
+                linked_player,
+                weapon_kind,
+            } => Bullet::spawn(
+                &mut self.state.world,
+                pos,
+                Velocity(Vec2::ZERO),
+                None,
+                id,
+                linked_player,
+                WeaponKind::try_from(weapon_kind).unwrap(),
+            ),
+            SpawnData::HealthPack => HealthPack::spawn(&mut self.state.world, pos, id),
+            SpawnData::WeaponCrate => WeaponCrate::spawn(&mut self.state.world, pos, id),
+        }
     }
 
     pub fn despawn_network_entity(&mut self, packet: PacketDespawnEntity) {

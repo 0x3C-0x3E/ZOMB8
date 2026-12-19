@@ -38,8 +38,8 @@ use protocol::{
         set_player_id::PacketSetPlayerId,
         set_weapon::PacketSetWeapon,
         shoot::PacketShoot,
-        snapshot::{EntityState, PacketSnapshot},
-        spawn_entity::{EntityKind, PacketSpawnEntity},
+        snapshot::PacketSnapshot,
+        spawn_entity::PacketSpawnEntity,
         version::PacketVersion,
         wave::PacketWave,
     },
@@ -328,14 +328,7 @@ impl Client {
             PacketKind::LevelChunk => {
                 let packet_level_data: PacketLevelChunk = bincode::deserialize(&packet.payload)?;
                 for (id, pos) in packet_level_data.tiles {
-                    self.spawn_network_entity_from_state(
-                        EntityState {
-                            kind: EntityKind::Tile,
-                            pos,
-                            vel: Vec2::ZERO,
-                        },
-                        id,
-                    );
+                    Tile::spawn(&mut self.state.world, Position::from(pos), id);
                 }
             }
             PacketKind::Wave => {

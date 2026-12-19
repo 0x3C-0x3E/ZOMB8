@@ -16,10 +16,38 @@ pub enum EntityKind {
     WeaponCrate,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub enum SpawnData {
+    Tile,
+    Player,
+    Zombie {
+        max_health: u32,
+    },
+    Bullet {
+        linked_player: ProtocolNetworkId,
+        weapon_kind: u8, // WeaponKind
+    },
+    HealthPack,
+    WeaponCrate,
+}
+
+impl SpawnData {
+    pub fn kind(&self) -> EntityKind {
+        match self {
+            SpawnData::Tile => EntityKind::Tile,
+            SpawnData::Player => EntityKind::Player,
+            SpawnData::Zombie { .. } => EntityKind::Zombie,
+            SpawnData::Bullet { .. } => EntityKind::Bullet,
+            SpawnData::HealthPack => EntityKind::HealthPack,
+            SpawnData::WeaponCrate => EntityKind::WeaponCrate,
+        }
+    }
+}
+
 #[derive(Serialize, Deserialize)]
 pub struct PacketSpawnEntity {
     pub network_id: ProtocolNetworkId,
-    pub kind: EntityKind,
+    pub data: SpawnData,
     pub pos: Vec2,
 }
 
@@ -28,10 +56,10 @@ impl PacketPayload for PacketSpawnEntity {
 }
 
 impl PacketSpawnEntity {
-    pub fn new(network_id: ProtocolNetworkId, kind: EntityKind, pos: Vec2) -> Self {
+    pub fn new(network_id: ProtocolNetworkId, data: SpawnData, pos: Vec2) -> Self {
         Self {
             network_id,
-            kind,
+            data,
             pos,
         }
     }

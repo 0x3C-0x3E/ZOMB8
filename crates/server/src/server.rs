@@ -40,10 +40,7 @@ use protocol::{
         set_weapon::PacketSetWeapon,
         shoot::PacketShoot,
         snapshot::{EntityState, PacketSnapshot, TimerKind},
-        spawn_entity::{
-            EntityKind::{self},
-            PacketSpawnEntity,
-        },
+        spawn_entity::{PacketSpawnEntity, SpawnData},
     },
 };
 use tokio::{sync::mpsc::Receiver, sync::mpsc::Sender, task::JoinHandle};
@@ -235,7 +232,7 @@ impl Server {
         let _ = Player::spawn(&mut self.state.world, client_player_pos, client_id);
 
         let payload =
-            PacketSpawnEntity::new(client_id, EntityKind::Player, client_player_pos.vec2());
+            PacketSpawnEntity::new(client_id, SpawnData::Player, client_player_pos.vec2());
         let packet = Packet::from_payload(payload)?;
         let _ = self.send_to_all(&packet).await;
 
@@ -246,9 +243,9 @@ impl Server {
 
     pub async fn spawn_zombie(&mut self, pos: Position, max_health: u32) -> anyhow::Result<()> {
         let id = self.allocator.allocate();
-        let _ = Zombie::spawn(&mut self.state.world, pos, id, Some(max_health));
+        let _ = Zombie::spawn(&mut self.state.world, pos, id, max_health);
 
-        let _ = self.spawn_entity(id, EntityKind::Zombie, pos.vec2());
+        let _ = self.spawn_entity(id, SpawnData::Zombie { max_health }, pos.vec2());
 
         Ok(())
     }
@@ -257,7 +254,7 @@ impl Server {
         let id = self.allocator.allocate();
         let _ = HealthPack::spawn(&mut self.state.world, pos, id);
 
-        let _ = self.spawn_entity(id, EntityKind::HealthPack, pos.vec2());
+        let _ = self.spawn_entity(id, SpawnData::HealthPack, pos.vec2());
 
         Ok(())
     }
@@ -266,28 +263,39 @@ impl Server {
         let id = self.allocator.allocate();
         let _ = WeaponCrate::spawn(&mut self.state.world, pos, id);
 
-        let _ = self.spawn_entity(id, EntityKind::WeaponCrate, pos.vec2());
+        let _ = self.spawn_entity(id, SpawnData::WeaponCrate, pos.vec2());
 
         Ok(())
     }
 
-    pub async fn spawn_bullet(&mut self, packet_shoot: PacketShoot) -> anyhow::Result<()> {
+    pub async fn spawn_bullet(&mut self, packet: PacketShoot) -> anyhow::Result<()> {
         let id = self.allocator.allocate();
-        let pos: Position = packet_shoot.pos.into();
-        let Ok(kind) = WeaponKind::try_from(packet_shoot.weapon_kind) else {
+        let pos: Position = packet.pos.into();
+        let Ok(kind) = WeaponKind::try_from(packet.weapon_kind) else {
             anyhow::bail!("invalid weapon kind");
         };
+        let vel = Velocity(Vec2::from_angle(packet.rotation.to_radians()) * 150.0);
 
         let _ = Bullet::spawn(
             &mut self.state.world,
             pos,
-            Some(packet_shoot.rotation),
+            vel,
+            Some(packet.rotation),
             id,
-            packet_shoot.linked_player_id,
-            Some(kind),
+            packet.linked_player_id,
+            kind,
         );
 
-        let _ = self.spawn_entity(id, EntityKind::Bullet, pos.vec2()).await;
+        let _ = self
+            .spawn_entity(
+                id,
+                SpawnData::Bullet {
+                    linked_player: packet.linked_player_id,
+                    weapon_kind: packet.weapon_kind,
+                },
+                pos.vec2(),
+            )
+            .await;
 
         Ok(())
     }
@@ -295,10 +303,10 @@ impl Server {
     pub async fn spawn_entity(
         &mut self,
         id: NetworkId,
-        kind: EntityKind,
+        data: SpawnData,
         pos: Vec2,
     ) -> anyhow::Result<()> {
-        let payload = PacketSpawnEntity::new(id, kind, pos.into());
+        let payload = PacketSpawnEntity::new(id, data, pos.into());
         let packet = Packet::from_payload(payload)?;
         let _ = self.send_to_all(&packet).await;
         Ok(())
