@@ -8,5 +8,10 @@
         "max_shoot_timer": 0.7,
         "max_bullets": 3,
         "max_reload_timer": 1.0
+    },
+    "laser": {
+        "max_shoot_timer": 0.1,
+        "max_bullets": 30,
+        "max_reload_timer": 1.5
     }
 } 

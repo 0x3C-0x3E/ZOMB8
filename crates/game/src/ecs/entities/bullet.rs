@@ -10,6 +10,7 @@ use crate::ecs::{
         snapshot_sync::SnapshotSync,
         sprite::{Rotation, Sprite},
         transform::Position,
+        weapons::WeaponKind,
     },
     network_id::NetworkId,
     transform::{RenderPosition, Velocity},
@@ -27,8 +28,9 @@ impl Bullet {
         rotation: Option<f32>,
         network_id: NetworkId,
         player_id: NetworkId,
+        weapon_kind: Option<WeaponKind>,
     ) -> Entity {
-        world.spawn((
+        let entity = world.spawn((
             Bullet,
             pos,
             RenderPosition::from(pos),
@@ -49,6 +51,10 @@ impl Bullet {
                 },
             ),
             Rotation(rotation.unwrap_or(0.0)),
-        ))
+        ));
+        if let Some(weapon_kind) = weapon_kind {
+            world.insert_one(entity, weapon_kind).unwrap();
+        }
+        entity
     }
 }

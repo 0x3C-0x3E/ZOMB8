@@ -274,6 +274,9 @@ impl Server {
     pub async fn spawn_bullet(&mut self, packet_shoot: PacketShoot) -> anyhow::Result<()> {
         let id = self.allocator.allocate();
         let pos: Position = packet_shoot.pos.into();
+        let Ok(kind) = WeaponKind::try_from(packet_shoot.weapon_kind) else {
+            anyhow::bail!("invalid weapon kind");
+        };
 
         let _ = Bullet::spawn(
             &mut self.state.world,
@@ -281,6 +284,7 @@ impl Server {
             Some(packet_shoot.rotation),
             id,
             packet_shoot.linked_player_id,
+            Some(kind),
         );
 
         let _ = self.spawn_entity(id, EntityKind::Bullet, pos.vec2()).await;

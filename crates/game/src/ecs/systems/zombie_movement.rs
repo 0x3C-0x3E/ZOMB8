@@ -5,7 +5,10 @@ use hecs::{Entity, World};
 use protocol::packets::spawn_entity::EntityKind;
 
 use crate::ecs::{
-    components::{health::Health, moveable::CollisionMesh, score::Score, transform::Position},
+    components::{
+        health::Health, moveable::CollisionMesh, score::Score, transform::Position,
+        weapons::WeaponKind,
+    },
     entities::{
         bullet::{Bullet, LinkedPlayerId},
         player::Player,
@@ -39,11 +42,17 @@ pub fn zombie_collision_system(world: &mut World) -> Vec<(Entity, NetworkId)> {
         .iter()
     {
         if mesh.any_of_kind(EntityKind::Bullet) {
-            health.health = health.get().saturating_sub(25);
+            let Some(bullet) = get_closest_entity::<&Bullet>(world, pos) else {
+                continue;
+            };
+            let weapon_kind = world.get::<&WeaponKind>(bullet).unwrap();
+            let damage = match *weapon_kind {
+                WeaponKind::Pistol => 25,
+                WeaponKind::Shotgun => 75,
+                WeaponKind::Laser => 15,
+            };
+            health.health = health.get().saturating_sub(damage);
             if health.get() == 0 {
-                let Some(bullet) = get_closest_entity::<&Bullet>(world, pos) else {
-                    continue;
-                };
                 let p_id = world.get::<&LinkedPlayerId>(bullet).unwrap();
                 let Some(player) = world
                     .query::<(Entity, &NetworkId)>()

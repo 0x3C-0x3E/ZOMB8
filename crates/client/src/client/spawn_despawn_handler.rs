@@ -53,6 +53,7 @@ impl Client {
                 None,
                 network_id,
                 ProtocolNetworkId(0),
+                None,
             ),
             EntityKind::HealthPack => {
                 HealthPack::spawn(&mut self.state.world, Position::from(state.pos), network_id)

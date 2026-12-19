@@ -28,7 +28,7 @@ pub fn weapon_crate_update_system(
                 continue;
             };
 
-            to_set.push((pid, WeaponKind::Shotgun));
+            to_set.push((pid, WeaponKind::get_random_from_crate()));
             to_remove.push((e, *id));
         }
     }

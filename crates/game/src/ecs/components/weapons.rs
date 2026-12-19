@@ -1,12 +1,23 @@
 use std::{collections::HashMap, fs::read_to_string};
 
+use macroquad::rand::ChooseRandom;
 use serde::Deserialize;
 
-#[derive(Deserialize, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Default, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[serde(rename_all = "lowercase")]
 pub enum WeaponKind {
+    #[default]
     Pistol = 0,
     Shotgun = 1,
+    Laser = 2,
+}
+
+impl WeaponKind {
+    pub const FROM_CRATE: [WeaponKind; 2] = [WeaponKind::Shotgun, WeaponKind::Laser];
+
+    pub fn get_random_from_crate() -> Self {
+        *Self::FROM_CRATE.choose().unwrap()
+    }
 }
 
 impl TryFrom<u8> for WeaponKind {
@@ -16,6 +27,7 @@ impl TryFrom<u8> for WeaponKind {
         match v {
             0 => Ok(Self::Pistol),
             1 => Ok(Self::Shotgun),
+            2 => Ok(Self::Laser),
             _ => Err(()),
         }
     }
@@ -40,6 +52,7 @@ impl WeaponDb {
     }
 }
 
+#[derive(Default)]
 pub struct CurrentWeapon {
     pub shoot_timer: f32,
     pub max_shoot_timer: f32,
@@ -78,19 +91,6 @@ impl CurrentWeapon {
 
         self.bullets = def.max_bullets;
         self.max_bullets = def.max_bullets;
-    }
-
-    // TODO: Fix this
-    pub fn default() -> Self {
-        Self {
-            shoot_timer: 0.0,
-            max_shoot_timer: 0.3,
-            max_reload_timer: 0.6,
-            reload_timer: 0.0,
-            bullets: 10,
-            max_bullets: 10,
-            kind: WeaponKind::Pistol,
-        }
     }
 
     pub fn update(&mut self, dt: f32) {

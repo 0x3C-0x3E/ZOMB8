@@ -131,6 +131,9 @@ impl Client {
 
         if let Some((e, pos)) = found {
             let _ = self.state.world.insert(e, (LocalPlayer, PrevPosition(pos)));
+            if let Ok(mut w) = self.state.world.get::<&mut CurrentWeapon>(e) {
+                w.set(WeaponKind::Pistol, self.weapon_db.get(WeaponKind::Pistol));
+            }
         }
     }
 
@@ -178,22 +181,26 @@ impl Client {
         let direction = mouse_pos - Vec2::from(render_pos);
         let angle = direction.y.atan2(direction.x).to_degrees();
 
-        let is_shotgun = {
+        let weapon_kind = {
             let Ok(weapon) = self.state.world.get::<&CurrentWeapon>(player) else {
                 return;
             };
-            weapon.kind == WeaponKind::Shotgun
+            weapon.kind
         };
 
-        let payload = PacketShoot::new(id, pos.vec2(), angle);
+        let payload = PacketShoot::new(id, pos.vec2(), angle, weapon_kind as u8);
         if let Ok(packet) = Packet::from_payload(payload) {
             self.send(packet).await;
         }
 
-        if is_shotgun {
+        if weapon_kind == WeaponKind::Shotgun {
             for _ in 0..3 {
-                let payload =
-                    PacketShoot::new(id, pos.vec2(), angle + rand::gen_range(-30.0, 30.0));
+                let payload = PacketShoot::new(
+                    id,
+                    pos.vec2(),
+                    angle + rand::gen_range(-30.0, 30.0),
+                    weapon_kind as u8,
+                );
                 if let Ok(packet) = Packet::from_payload(payload) {
                     self.send(packet).await;
                 }
