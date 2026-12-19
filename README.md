@@ -25,4 +25,7 @@ port = 6969
 tps = 20
 ```
 
+# Todo
 
+- [ ] bombs
+- [ ] server side anticheat

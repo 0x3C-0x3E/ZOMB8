@@ -5,8 +5,8 @@
         "max_reload_timer": 0.6
     },
     "shotgun": {
-        "max_shoot_timer": 1.0,
+        "max_shoot_timer": 0.7,
         "max_bullets": 3,
-        "max_reload_timer": 1.5
+        "max_reload_timer": 1.0
     }
 } 
