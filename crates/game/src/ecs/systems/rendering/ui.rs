@@ -59,13 +59,18 @@ fn draw_current_weapon(rd_state: &RenderingState, kind: WeaponKind) {
         ..Default::default()
     };
 
+    let pos = (
+        screen_width() - (sprite.rect.w * camera.scale) * 0.5 - 50.0,
+        50.0,
+    );
+
     draw_texture_ex(
         rd_state
             .texture_manager
             .get_texture(&sprite.id)
             .expect("invalid texture"),
-        screen_width() - (sprite.rect.w * camera.scale) * 0.5 - 50.0,
-        50.0,
+        pos.0,
+        pos.1,
         WHITE,
         params,
     );

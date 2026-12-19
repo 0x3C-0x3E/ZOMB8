@@ -189,7 +189,7 @@ pub fn rendering_system(state: &mut State, player: Option<Entity>, rd_state: &mu
     rd_state.shader_state.check_screen_changed();
 
     rd_state.shader_state.begin_scene();
-    clear_background(Color::from_hex(0x2f2d30));
+    clear_background(Color::from_hex(0x423a3b));
 
     entity_rendering(state, rd_state);
     healthbar_rendering(state, rd_state);
