@@ -27,5 +27,10 @@ tps = 20
 
 # Todo
 
+- [ ] different bullet types
+- [ ] different player colors
+- [ ] more guns
 - [ ] bombs
 - [ ] server side anticheat
+- [ ] lobby map
+- [ ] using a HashMap<NetworkID, Entity> on the server for O(1)
