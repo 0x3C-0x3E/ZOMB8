@@ -1,4 +1,3 @@
-use glam::Vec2;
 use hecs::{Entity, World};
 use macroquad::math::Rect;
 use protocol::packets::spawn_entity::EntityKind;

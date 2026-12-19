@@ -14,11 +14,15 @@ use game::{
 use hecs::Entity;
 use protocol::{
     config_parser::tps,
-    packets::snapshot::{EntityState, PacketSnapshot, TimerKind},
+    packet::Packet,
+    packets::{
+        request::{PacketRequest, RequestKind},
+        snapshot::{EntityState, PacketSnapshot, TimerKind},
+    },
 };
 
 impl Client {
-    pub fn snapshot_handler(&mut self, snapshot: PacketSnapshot) {
+    pub async fn snapshot_handler(&mut self, snapshot: PacketSnapshot) {
         self.interp_timer = 0.0;
 
         let PacketSnapshot {
@@ -30,7 +34,7 @@ impl Client {
             ..
         } = snapshot;
 
-        self.apply_entity_states(entities, last_ack_seq);
+        self.apply_entity_states(entities, last_ack_seq).await;
 
         let index = self.network_index();
         self.apply_health(&index, entity_health);
@@ -48,7 +52,11 @@ impl Client {
             .collect()
     }
 
-    fn apply_entity_states(&mut self, entities: Vec<(NetworkId, EntityState)>, last_ack_seq: u32) {
+    async fn apply_entity_states(
+        &mut self,
+        entities: Vec<(NetworkId, EntityState)>,
+        last_ack_seq: u32,
+    ) {
         let index = self.network_index();
         let mut to_spawn = Vec::new();
         let mut to_retain = Vec::new();
@@ -75,9 +83,10 @@ impl Client {
         }
 
         for (id, _state) in to_spawn {
-            println!("{:?} is missing", id);
-            // we need more information about the entity to properly spawn it, so we should
-            // sent a missing entity packet to the server to get that information.
+            let payload = PacketRequest::new(RequestKind::MissingEntity { id });
+            if let Ok(packet) = Packet::from_payload(payload) {
+                self.send(packet).await;
+            }
         }
 
         for (id, e) in index {

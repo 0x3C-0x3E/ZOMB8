@@ -239,9 +239,9 @@ impl Client {
         Ok(())
     }
 
-    pub fn try_recv(&mut self) {
+    pub async fn try_recv(&mut self) {
         while let Ok(packet) = self.out_recv.try_recv() {
-            let _ = self.handle_packet(packet);
+            let _ = self.handle_packet(packet).await;
         }
     }
 
@@ -275,7 +275,7 @@ impl Client {
         }
     }
 
-    pub fn handle_packet(&mut self, packet: Packet) -> anyhow::Result<()> {
+    pub async fn handle_packet(&mut self, packet: Packet) -> anyhow::Result<()> {
         use protocol::packet::PacketKind;
         match packet.kind {
             PacketKind::Version => {
@@ -323,7 +323,7 @@ impl Client {
                 if self.last_snapshots.len() > 5 {
                     self.last_snapshots.pop_front();
                 }
-                self.snapshot_handler(packet_snapshot);
+                self.snapshot_handler(packet_snapshot).await;
             }
             PacketKind::LevelChunk => {
                 let packet_level_data: PacketLevelChunk = bincode::deserialize(&packet.payload)?;

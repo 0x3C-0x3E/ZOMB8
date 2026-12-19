@@ -71,7 +71,7 @@ async fn main() -> anyhow::Result<()> {
             panic!("network thread exited with {:?}", network_thread.join());
         }
 
-        client.try_recv();
+        client.try_recv().await;
         client.input_system().await;
 
         client.check_for_missing_critical_packets().await;

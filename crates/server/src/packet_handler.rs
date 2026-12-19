@@ -1,13 +1,25 @@
 use crate::server::Server;
 use std::net::SocketAddr;
 
-use game::ecs::{entities::player::Player, network_id::NetworkId, systems::input::input_system};
+use game::ecs::{
+    components::{health::Health, snapshot_sync::SnapshotSync, weapons::WeaponKind},
+    entities::{bullet::LinkedPlayerId, player::Player},
+    network_id::NetworkId,
+    systems::input::input_system,
+    transform::Position,
+};
+use hecs::Entity;
 use protocol::{
     config_parser::game_version,
     packet::Packet,
     packets::{
-        input::PacketInput, ping::PacketPing, request::PacketRequest,
-        set_player_id::PacketSetPlayerId, shoot::PacketShoot, version::PacketVersion,
+        input::PacketInput,
+        ping::PacketPing,
+        request::PacketRequest,
+        set_player_id::PacketSetPlayerId,
+        shoot::PacketShoot,
+        spawn_entity::{EntityKind, PacketSpawnEntity, SpawnData},
+        version::PacketVersion,
         wave::PacketWave,
     },
 };
@@ -84,6 +96,42 @@ impl Server {
                         let payload = PacketVersion::new(game_version());
                         let packet = Packet::from_payload(payload)?;
 
+                        let _ = self.send_to(&packet, sender_addr).await;
+                    }
+                    RequestKind::MissingEntity { id } => {
+                        let payload = {
+                            let world = &self.state.world;
+
+                            let found = world
+                                .query::<(Entity, &NetworkId, &EntityKind)>()
+                                .with::<&SnapshotSync>()
+                                .iter()
+                                .find(|(_, eid, _)| **eid == id)
+                                .map(|(e, _, kind)| (e, *kind));
+
+                            let Some((e, kind)) = found else {
+                                anyhow::bail!("what");
+                            };
+
+                            let data = match kind {
+                                EntityKind::Tile => SpawnData::Tile,
+                                EntityKind::Player => SpawnData::Player,
+                                EntityKind::Zombie => SpawnData::Zombie {
+                                    max_health: world.get::<&Health>(e)?.max,
+                                },
+                                EntityKind::Bullet => SpawnData::Bullet {
+                                    linked_player: world.get::<&LinkedPlayerId>(e)?.0,
+                                    weapon_kind: *world.get::<&WeaponKind>(e)? as u8,
+                                },
+                                EntityKind::HealthPack => SpawnData::HealthPack,
+                                EntityKind::WeaponCrate => SpawnData::WeaponCrate,
+                            };
+
+                            let pos = world.get::<&Position>(e)?.0;
+                            PacketSpawnEntity::new(id, data, pos)
+                        };
+
+                        let packet = Packet::from_payload(payload)?;
                         let _ = self.send_to(&packet, sender_addr).await;
                     }
                 }

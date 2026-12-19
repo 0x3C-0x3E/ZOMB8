@@ -1,11 +1,15 @@
 use serde::{Deserialize, Serialize};
 
-use crate::packet::{PacketKind, PacketPayload};
+use crate::{
+    network_id::ProtocolNetworkId,
+    packet::{PacketKind, PacketPayload},
+};
 
 #[derive(Serialize, Deserialize)]
 pub enum RequestKind {
     PlayerId,
     LevelData,
+    MissingEntity { id: ProtocolNetworkId },
     Ping,
     Version,
     Wave,
