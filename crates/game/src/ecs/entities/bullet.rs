@@ -67,6 +67,12 @@ impl Bullet {
                 w: 8.0,
                 h: 8.0,
             },
+            WeaponKind::Minigun => Rect {
+                x: 8.0,
+                y: 32.0,
+                w: 8.0,
+                h: 8.0,
+            },
         }
     }
 }

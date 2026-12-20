@@ -49,6 +49,7 @@ fn draw_current_weapon(
         WeaponKind::Pistol => Rect::new(0.0, 0.0, 8.0, 8.0),
         WeaponKind::Shotgun => Rect::new(0.0, 8.0, 8.0, 8.0),
         WeaponKind::Laser => Rect::new(0.0, 24.0, 8.0, 8.0),
+        WeaponKind::Minigun => Rect::new(0.0, 32.0, 8.0, 8.0),
     };
 
     let sprite = Sprite {

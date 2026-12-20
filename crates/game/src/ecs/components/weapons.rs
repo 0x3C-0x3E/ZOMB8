@@ -10,10 +10,11 @@ pub enum WeaponKind {
     Pistol = 0,
     Shotgun = 1,
     Laser = 2,
+    Minigun = 3,
 }
 
 impl WeaponKind {
-    pub const FROM_CRATE: [WeaponKind; 2] = [WeaponKind::Shotgun, WeaponKind::Laser];
+    pub const FROM_CRATE: [WeaponKind; 3] = [WeaponKind::Shotgun, WeaponKind::Laser, WeaponKind::Minigun];
 
     pub fn get_random_from_crate() -> Self {
         *Self::FROM_CRATE.choose().unwrap()
@@ -28,6 +29,7 @@ impl TryFrom<u8> for WeaponKind {
             0 => Ok(Self::Pistol),
             1 => Ok(Self::Shotgun),
             2 => Ok(Self::Laser),
+            3 => Ok(Self::Minigun),
             _ => Err(()),
         }
     }
