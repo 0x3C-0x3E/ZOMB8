@@ -27,8 +27,9 @@ tps = 20
 
 # Todo
 
-- [ ] different bullet types
-- [ ] different player colors
+- [x] different bullet types
+- [x] different player colors
+- [ ] out of bounds check on server
 - [ ] more guns
 - [ ] bombs
 - [ ] health packs give you extra health when full

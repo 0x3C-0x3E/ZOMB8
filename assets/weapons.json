@@ -16,5 +16,11 @@
         "max_bullets": 30,
         "max_reload_timer": 1.5,
         "damage": 30
+    },
+    "minigun": {
+        "max_shoot_timer": 0.05,
+        "max_bullets": 50,
+        "max_reload_timer": 2.0,
+        "damage": 12
     }
 } 
