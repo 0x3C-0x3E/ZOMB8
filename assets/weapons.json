@@ -2,16 +2,19 @@
     "pistol": {
         "max_shoot_timer": 0.3,
         "max_bullets": 8,
-        "max_reload_timer": 0.6
+        "max_reload_timer": 0.6,
+        "damage": 25
     },
     "shotgun": {
         "max_shoot_timer": 0.7,
         "max_bullets": 3,
-        "max_reload_timer": 1.0
+        "max_reload_timer": 1.0,
+        "damage": 75
     },
     "laser": {
         "max_shoot_timer": 0.1,
         "max_bullets": 30,
-        "max_reload_timer": 1.5
+        "max_reload_timer": 1.5,
+        "damage": 30
     }
 } 

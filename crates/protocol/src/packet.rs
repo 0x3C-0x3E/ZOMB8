@@ -43,11 +43,11 @@ pub struct Packet {
 }
 
 impl Packet {
-    pub fn from_payload<T: PacketPayload>(payload: T) -> Result<Self, bincode::Error> {
+    pub fn from_payload<T: PacketPayload>(payload: T) -> anyhow::Result<Self> {
         let payload = bincode::serialize(&payload)?;
         let checksum = crc32fast::hash(&payload);
         let len = u16::try_from(HEADER_LEN + payload.len())
-            .map_err(|_| bincode::ErrorKind::Custom("payload too large".into()))?;
+            .map_err(|_| anyhow::anyhow!("payload too large"))?;
         Ok(Self {
             len,
             kind: T::KIND,

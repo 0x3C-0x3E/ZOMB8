@@ -6,8 +6,11 @@ use protocol::packets::spawn_entity::EntityKind;
 
 use crate::ecs::{
     components::{
-        health::Health, moveable::CollisionMesh, score::Score, transform::Position,
-        weapons::WeaponKind,
+        health::Health,
+        moveable::CollisionMesh,
+        score::Score,
+        transform::Position,
+        weapons::{WeaponDb, WeaponKind},
     },
     entities::{
         bullet::{Bullet, LinkedPlayerId},
@@ -34,7 +37,10 @@ where
         .map(|(e, _)| e)
 }
 
-pub fn zombie_collision_system(world: &mut World) -> Vec<(Entity, NetworkId)> {
+pub fn zombie_collision_system(
+    world: &mut World,
+    weapon_db: &WeaponDb,
+) -> Vec<(Entity, NetworkId)> {
     let mut zombies_to_remove = Vec::new();
     for (e, pos, mesh, health, id) in world
         .query::<(Entity, &Position, &CollisionMesh, &mut Health, &NetworkId)>()
@@ -46,11 +52,7 @@ pub fn zombie_collision_system(world: &mut World) -> Vec<(Entity, NetworkId)> {
                 continue;
             };
             let weapon_kind = world.get::<&WeaponKind>(bullet).unwrap();
-            let damage = match *weapon_kind {
-                WeaponKind::Pistol => 25,
-                WeaponKind::Shotgun => 75,
-                WeaponKind::Laser => 15,
-            };
+            let damage = weapon_db.get(*weapon_kind).damage;
             health.health = health.get().saturating_sub(damage);
             if health.get() == 0 {
                 let p_id = world.get::<&LinkedPlayerId>(bullet).unwrap();

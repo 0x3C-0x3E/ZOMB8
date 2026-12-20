@@ -38,6 +38,7 @@ pub struct WeaponDef {
     pub max_shoot_timer: f32,
     pub max_bullets: u32,
     pub max_reload_timer: f32,
+    pub damage: u32,
 }
 
 pub struct WeaponDb(HashMap<WeaponKind, WeaponDef>);

@@ -7,7 +7,7 @@ use std::collections::VecDeque;
 use anyhow::{Context, bail};
 use game::{
     ecs::{
-        components::weapons::{CurrentWeapon, WeaponDb, WeaponKind},
+        components::weapons::{CurrentWeapon, WeaponKind},
         entities::tile::Tile,
         network_id::NetworkId,
         systems::{
@@ -62,8 +62,6 @@ pub struct Client {
     pub rendering_state: RenderingState,
     pub audio_handler: AudioHandler,
 
-    pub weapon_db: WeaponDb,
-
     pub out_recv: Receiver<Packet>,
     pub in_send: Sender<Packet>,
 
@@ -89,15 +87,12 @@ impl Client {
         let rendering_state = RenderingState::new().await;
         let audio_manager = AudioHandler::load_sounds().await;
 
-        let weapon_db = WeaponDb::load("assets/weapons.json");
-
         Self {
             state,
             local_id: None,
 
             rendering_state,
             audio_handler: audio_manager,
-            weapon_db,
 
             out_recv,
             in_send,
@@ -134,7 +129,10 @@ impl Client {
         if let Some((e, pos)) = found {
             let _ = self.state.world.insert(e, (LocalPlayer, PrevPosition(pos)));
             if let Ok(mut w) = self.state.world.get::<&mut CurrentWeapon>(e) {
-                w.set(WeaponKind::Pistol, self.weapon_db.get(WeaponKind::Pistol));
+                w.set(
+                    WeaponKind::Pistol,
+                    self.state.weapon_db.get(WeaponKind::Pistol),
+                );
             }
         }
     }
@@ -316,7 +314,7 @@ impl Client {
                     };
 
                     let mut weapon = self.state.world.get::<&mut CurrentWeapon>(player)?;
-                    weapon.set(kind, self.weapon_db.get(kind));
+                    weapon.set(kind, self.state.weapon_db.get(kind));
                 }
             }
             PacketKind::Snapshot => {

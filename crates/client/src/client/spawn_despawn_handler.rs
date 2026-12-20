@@ -31,7 +31,9 @@ impl Client {
 
         match packet.data {
             SpawnData::Tile => Tile::spawn(&mut self.state.world, pos, id),
-            SpawnData::Player => Player::spawn(&mut self.state.world, pos, id),
+            SpawnData::Player { color } => {
+                Player::spawn(&mut self.state.world, pos, id, color.try_into().unwrap())
+            }
             SpawnData::Zombie { max_health } => {
                 Zombie::spawn(&mut self.state.world, pos, id, max_health)
             }

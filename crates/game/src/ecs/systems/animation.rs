@@ -18,15 +18,22 @@ pub fn player_animation_state_system(world: &mut World) {
         .query_mut::<(&Velocity, &mut AnimController, &mut Sprite)>()
         .with::<&Player>()
     {
-        let new_state = if vel.length() < 0.1 {
-            PlayerAnimState::Idle
-        } else {
-            PlayerAnimState::Run
+        let Some(current) = controller.state.as_any().downcast_ref::<PlayerAnimState>() else {
+            continue;
         };
 
-        if let Some(current) = controller.state.as_any().downcast_ref::<PlayerAnimState>()
-            && *current != new_state
-        {
+        let color = match current {
+            PlayerAnimState::Idle(player_color) => *player_color,
+            PlayerAnimState::Run(player_color) => *player_color,
+        };
+
+        let new_state = if vel.length() < 0.1 {
+            PlayerAnimState::Idle(color)
+        } else {
+            PlayerAnimState::Run(color)
+        };
+
+        if *current != new_state {
             controller.state = Box::new(new_state);
             controller.tick = 0.0;
             sprite.set_y(controller.state.get_y_pos());

@@ -3,7 +3,10 @@ use std::net::SocketAddr;
 
 use game::ecs::{
     components::{health::Health, snapshot_sync::SnapshotSync, weapons::WeaponKind},
-    entities::{bullet::LinkedPlayerId, player::Player},
+    entities::{
+        bullet::LinkedPlayerId,
+        player::{Player, PlayerColor},
+    },
     network_id::NetworkId,
     systems::input::input_system,
     transform::Position,
@@ -115,7 +118,9 @@ impl Server {
 
                             let data = match kind {
                                 EntityKind::Tile => SpawnData::Tile,
-                                EntityKind::Player => SpawnData::Player,
+                                EntityKind::Player => SpawnData::Player {
+                                    color: *world.get::<&PlayerColor>(e)? as u8,
+                                },
                                 EntityKind::Zombie => SpawnData::Zombie {
                                     max_health: world.get::<&Health>(e)?.max,
                                 },

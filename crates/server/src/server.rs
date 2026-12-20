@@ -20,7 +20,7 @@ use game::{
         entities::{
             bullet::Bullet,
             health_pack::HealthPack,
-            player::Player,
+            player::{Player, PlayerColor},
             tile::Tile,
             weapon_crate::WeaponCrate,
             zombie::{Zombie, ZombieSpawnTimer},
@@ -229,10 +229,20 @@ impl Server {
         let client_id = self.allocator.allocate();
 
         let client_player_pos = Position(Vec2::new(8.0, 20.0));
-        let _ = Player::spawn(&mut self.state.world, client_player_pos, client_id);
+        let _ = Player::spawn(
+            &mut self.state.world,
+            client_player_pos,
+            client_id,
+            PlayerColor::Yellow,
+        );
 
-        let payload =
-            PacketSpawnEntity::new(client_id, SpawnData::Player, client_player_pos.vec2());
+        let payload = PacketSpawnEntity::new(
+            client_id,
+            SpawnData::Player {
+                color: PlayerColor::Yellow as u8,
+            },
+            client_player_pos.vec2(),
+        );
         let packet = Packet::from_payload(payload)?;
         let _ = self.send_to_all(&packet).await;
 
@@ -382,7 +392,6 @@ impl Server {
 
         let payload = PacketLevelChunk::new(1, 0, tiles);
         let packet = Packet::from_payload(payload)?;
-
         self.send_to(&packet, *sender_addr).await
     }
 }

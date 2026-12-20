@@ -49,7 +49,7 @@ async fn main() -> anyhow::Result<()> {
 
         server.spawn_wave_system().await;
 
-        let mut remove = zombie_collision_system(&mut server.state.world);
+        let mut remove = zombie_collision_system(&mut server.state.world, &server.state.weapon_db);
         remove.extend(bullet_movement_system(&mut server.state.world));
         remove.extend(health_pack_update_system(&mut server.state.world));
         let (crates, new_weapons) = weapon_crate_update_system(&mut server.state.world);

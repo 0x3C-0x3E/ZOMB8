@@ -19,7 +19,9 @@ pub enum EntityKind {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum SpawnData {
     Tile,
-    Player,
+    Player {
+        color: u8,
+    },
     Zombie {
         max_health: u32,
     },
@@ -35,7 +37,7 @@ impl SpawnData {
     pub fn kind(&self) -> EntityKind {
         match self {
             SpawnData::Tile => EntityKind::Tile,
-            SpawnData::Player => EntityKind::Player,
+            SpawnData::Player { .. } => EntityKind::Player,
             SpawnData::Zombie { .. } => EntityKind::Zombie,
             SpawnData::Bullet { .. } => EntityKind::Bullet,
             SpawnData::HealthPack => EntityKind::HealthPack,

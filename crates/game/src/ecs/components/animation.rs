@@ -1,6 +1,8 @@
 use macroquad::prelude::*;
 
 use std::{any::Any, fmt::Debug};
+
+use crate::ecs::entities::player::PlayerColor;
 pub trait AnimState: Debug + Send + Sync {
     fn get_y_pos(&self) -> u32;
     fn get_max_frame(&self) -> usize;
@@ -16,25 +18,24 @@ pub struct AnimController {
     pub state: Box<dyn AnimState>,
 }
 
-#[derive(Debug, PartialEq, Default, Copy, Clone)]
+#[derive(Debug, PartialEq, Copy, Clone)]
 pub enum PlayerAnimState {
-    #[default]
-    Idle,
-    Run,
+    Idle(PlayerColor),
+    Run(PlayerColor),
 }
 
 impl AnimState for PlayerAnimState {
     fn get_y_pos(&self) -> u32 {
         match self {
-            Self::Idle => 0,
-            Self::Run => 0,
+            Self::Idle(color) => (*color as u32) * 8,
+            Self::Run(color) => (*color as u32) * 8,
         }
     }
 
     fn get_max_frame(&self) -> usize {
         match self {
-            Self::Idle => 0,
-            Self::Run => 3,
+            Self::Idle(_) => 0,
+            Self::Run(_) => 3,
         }
     }
 
