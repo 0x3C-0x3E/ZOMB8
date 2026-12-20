@@ -41,17 +41,32 @@ impl Bullet {
             Moveable,
             network_id,
             LinkedPlayerId(player_id),
-            Sprite::new(
-                "bullet",
-                Rect {
-                    x: 8.0,
-                    y: 0.0,
-                    w: 8.0,
-                    h: 8.0,
-                },
-            ),
+            Sprite::new("bullet", Bullet::get_rect_from_kind(weapon_kind)),
             Rotation(rotation.unwrap_or(0.0)),
             weapon_kind,
         ))
+    }
+
+    fn get_rect_from_kind(weapon_kind: WeaponKind) -> Rect {
+        match weapon_kind {
+            WeaponKind::Pistol => Rect {
+                x: 8.0,
+                y: 0.0,
+                w: 8.0,
+                h: 8.0,
+            },
+            WeaponKind::Shotgun => Rect {
+                x: 8.0,
+                y: 8.0,
+                w: 8.0,
+                h: 8.0,
+            },
+            WeaponKind::Laser => Rect {
+                x: 8.0,
+                y: 24.0,
+                w: 8.0,
+                h: 8.0,
+            },
+        }
     }
 }
