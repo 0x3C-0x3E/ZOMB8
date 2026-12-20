@@ -74,7 +74,7 @@ impl Player {
                     "player",
                     Rect {
                         x: 0.0,
-                        y: 0.0,
+                        y: (color as u8) as f32 * 8.0,
                         w: 8.0,
                         h: 8.0,
                     },
